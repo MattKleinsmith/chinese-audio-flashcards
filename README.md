@@ -22,7 +22,8 @@ you can do a few reps while waiting in line.
    button pauses and resumes. For a word, ↺ replays it and 0.25× replays it slowly once. For a
    sentence, the row restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
-   pitch preserved. Tap *Show answer* to see the card, then grade yourself. Keyboard: space
+   pitch preserved. Tap *Show answer* to see the card, then grade yourself. When you stop (← or swipe back), a summary shows
+   the cards done, accuracy and time spent. Keyboard: space
    play/pause, ← back 2 s, r restart, s 0.25×, 1–4 grade,
    z or Backspace undo, h hint. **Hint** (front of the card) reveals the pinyin of one more syllable per tap, as spoken; tap a
    revealed syllable to see its character. Hints used are recorded in the activity log. The ↶ button brings back the previous card, revealed, with its grade

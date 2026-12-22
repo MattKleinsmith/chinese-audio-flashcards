@@ -235,6 +235,22 @@ async function main() {
     const afterEar = (await page.evaluate(() => window.__clf.debug())).stats;
     assert.equal(afterEar.listen.passed, 1);
     ok('listening card: audio front, full back; passing it counts 1 by ear');
+    // Stopping partway: ← and the back gesture both show the summary first.
+    await page.waitForTimeout(1100);
+    await page.click('[data-testid=study-back]');
+    await page.waitForSelector('[data-testid=summary]');
+    assert.equal(await page.textContent('[data-testid=summary-done]'), '1');
+    assert.match(await page.textContent('[data-testid=summary-time]'), /[1-9]/, 'time spent is shown');
+    await page.click('[data-testid=keep-going]');
+    await page.click('[data-testid=reveal]');
+    await page.click('[data-testid=grade-good]');
+    await page.waitForSelector('[data-testid=reveal]');
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('[data-testid=summary]');
+    assert.equal(await page.textContent('[data-testid=summary-done]'), '2');
+    await page.click('[data-testid=study-home]');
+    await page.waitForSelector('[data-testid=tile-listen]');
+    ok('leaving a session shows the summary with time spent; Keep going resumes');
     // Pass every other word by ear, so sentences have something to work with.
     await page.evaluate(async () => {
       const { state } = window.__clf.app;

@@ -40,8 +40,32 @@ export function render(root, app, [mode]) {
   dismissToast(0); // the card needs the whole screen
 
   const session = {
-    mode, queue: state.buildQueue(mode), pos: 0, done: 0, again: 0, startedAt: Date.now(), extra: false,
+    mode, queue: state.buildQueue(mode), pos: 0, done: 0, again: 0, extra: false,
+    earlier: { done: 0, again: 0 }, // batches finished before this one ("Study more")
   };
+  // Time spent: runs while a card is up and the app is on screen, over all batches.
+  const clock = {
+    ms: 0, since: null,
+    run(on) {
+      if (on && this.since === null) this.since = Date.now();
+      else if (!on && this.since !== null) { this.ms += Date.now() - this.since; this.since = null; }
+    },
+  };
+  const onVisibility = () => clock.run(!document.hidden && !!item);
+  document.addEventListener('visibilitychange', onVisibility);
+
+  // Leaving with cards done shows the summary first. The first grade adds a history entry, so the
+  // phone's back gesture lands here as well as the ← button; from the summary, back goes home.
+  let guarded = false;
+  const guardExit = () => { if (!guarded) { guarded = true; window.history.pushState(null, '', location.href); } };
+  const onPopState = () => {
+    if (!guarded || !location.hash.startsWith('#/study/')) return;
+    if (busy) { setTimeout(onPopState, 50); return; } // a grade is still being saved
+    guarded = false;
+    if (item && session.done + session.earlier.done) showSummary();
+    else window.history.back();
+  };
+  window.addEventListener('popstate', onPopState);
   app.session = { mode, done: 0, total: session.queue.length };
 
   // Per-card view state.
@@ -87,7 +111,8 @@ export function render(root, app, [mode]) {
   const paintUndo = () => { undoBtn.disabled = history.length === 0; };
 
   const bar = h('div', { class: 'study-bar' },
-    h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Back to home' }, '←'),
+    h('a', { class: 'icon-btn', href: '#/', 'data-testid': 'study-back', 'aria-label': 'Stop studying',
+      onclick: (e) => { if (guarded && item) { e.preventDefault(); window.history.back(); } } }, '←'),
     h('span', { class: 'mode-name' }, modeInfo.label),
     undoBtn,
     counter,
@@ -224,6 +249,7 @@ export function render(root, app, [mode]) {
     revealed = false; soundShown = false;
     hintCount = 0; hintChars = new Set();
     shownAt = Date.now();
+    clock.run(!document.hidden);
     renderCard();
     updateCounter();
     if (item.kind === 'word') player.stop(); // the previous card's audio must not run on
@@ -336,13 +362,14 @@ export function render(root, app, [mode]) {
   async function grade(g) {
     if (busy || !revealed) return;
     busy = true;
+    guardExit();
     try {
       const now = Date.now();
       const wasNew = !card.state || card.state.status === 'new';
       const before = item.kind === 'sentence' ? null : state.unlockProgress();
       const next = { ...card, state: gradeCard(card.state, g, now) };
       if (wasNew && !next.introducedAt) next.introducedAt = now;
-      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null };
+      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, earlier: session.earlier, reviewId: null, insertedAt: null, addedWord: null };
       await state.saveCard(next);
       // A new word joins the vocab as soon as it has been studied, which unlocks its sentences.
       if (item.add && !state.vocab.has(item.add.s)) {
@@ -375,7 +402,7 @@ export function render(root, app, [mode]) {
   }
 
   async function skip() {
-    if (item) history.push({ kind: 'skip', item, pos: session.pos, cardBefore: null, done: session.done, again: session.again, reviewId: null, insertedAt: null });
+    if (item) history.push({ kind: 'skip', item, pos: session.pos, cardBefore: null, done: session.done, again: session.again, earlier: session.earlier, reviewId: null, insertedAt: null });
     session.pos++;
     await showCard();
   }
@@ -396,7 +423,7 @@ export function render(root, app, [mode]) {
       if (entry.cardBefore) await state.saveCard(entry.cardBefore);
       if (entry.addedWord) await state.removeVocab([entry.addedWord]);
       if (entry.reviewId !== null && entry.reviewId !== undefined) await state.deleteReview(entry.reviewId);
-      session.done = entry.done; session.again = entry.again; session.pos = entry.pos;
+      session.done = entry.done; session.again = entry.again; session.earlier = entry.earlier; session.pos = entry.pos;
       if (session.queue[session.pos]?.cardId !== entry.item.cardId) session.queue.splice(session.pos, 0, entry.item);
     } finally { busy = false; }
     await showCard();
@@ -590,15 +617,19 @@ export function render(root, app, [mode]) {
   }
 
   // ---- Summary / empty ------------------------------------------------------------------------
+  /** End of the queue, or stopped partway (cards left): what was done and the time spent. */
   function showSummary() {
-    closePopover();
+    clock.run(false);
+    const stopped = session.pos < session.queue.length;
+    closePopover(); closeMenu();
     player.stop();
     item = null; clip = null;
     clear(cardArea); clear(actions);
     cardArea.classList.remove('revealed');
     updateCounter();
-    const graded = session.done;
-    const accuracy = graded ? Math.round(((graded - session.again) / graded) * 100) : 0;
+    const graded = session.earlier.done + session.done;
+    const again = session.earlier.again + session.again;
+    const accuracy = graded ? Math.round(((graded - again) / graded) * 100) : 0;
     if (!graded) {
       cardArea.append(h('div', { class: 'summary', 'data-testid': 'summary' },
         h('h2', {}, session.queue.length ? 'Session ended' : 'Nothing due right now'),
@@ -609,9 +640,15 @@ export function render(root, app, [mode]) {
         h('div', { class: 'stats' },
           h('div', { class: 'stat' }, h('strong', { 'data-testid': 'summary-done' }, String(graded)), h('span', { class: 'muted small' }, 'cards')),
           h('div', { class: 'stat' }, h('strong', {}, `${accuracy}%`), h('span', { class: 'muted small' }, 'not “Again”')),
-          h('div', { class: 'stat' }, h('strong', {}, formatDuration(Date.now() - session.startedAt)), h('span', { class: 'muted small' }, 'time')))));
+          h('div', { class: 'stat' }, h('strong', { 'data-testid': 'summary-time' }, formatDuration(clock.ms)), h('span', { class: 'muted small' }, 'time spent')))));
     }
     paintUndo();
+    if (stopped) {
+      actions.append(h('div', { class: 'row gap' },
+        h('button', { class: 'btn grow', type: 'button', 'data-testid': 'keep-going', onclick: () => showCard() }, 'Keep going'),
+        h('a', { class: 'btn primary grow', href: '#/', 'data-testid': 'study-home' }, 'Done')));
+      return;
+    }
     const moreLabel = nextBatch().extra ? 'Study extra new cards' : 'Study more';
     actions.append(h('div', { class: 'row gap' },
       history.length ? h('button', { class: 'btn grow', type: 'button', 'data-testid': 'summary-undo', 'aria-label': 'Undo last card', onclick: () => undo() }, '↶ Last card') : null,
@@ -621,7 +658,8 @@ export function render(root, app, [mode]) {
           const { q } = nextBatch();
           if (!q.length) { app.toast(mode === 'sentences' ? 'No more sentences yet — pass more words in Hear words' : 'No more words to study — import more'); return; }
           app.toast(`${plural(q.length, 'more card')}`);
-          session.queue = q; session.pos = 0; session.done = 0; session.again = 0; session.startedAt = Date.now();
+          session.earlier = { done: session.earlier.done + session.done, again: session.earlier.again + session.again };
+          session.queue = q; session.pos = 0; session.done = 0; session.again = 0;
           showCard();
         },
       }, moreLabel),
@@ -668,6 +706,8 @@ export function render(root, app, [mode]) {
   return () => {
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('copy', onCopy);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('popstate', onPopState);
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('pointerdown', onDocPointer, true);
     unsubscribe();
