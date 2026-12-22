@@ -49,7 +49,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
    **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
 3. Check the front of the card. It must show **only** a round Play/Pause
-   button, and one row with ↺, −2s and a 0.25× toggle. There must be **no** duration, timer, seek bar, progress line or waveform.
+   button, and one row with ↺, −2s and a 0.25× toggle (single words: just ↺ and a 0.25× button that replays the word slowly once). There must be **no** duration, timer, seek bar, progress line or waveform.
    The counter at the top counts cards (e.g. `0/20`), not seconds.
 4. Transport checks, best done on a sentence card:
    - Tap the big button while a clip plays: it pauses and says *Paused*. Tap again: it resumes
@@ -113,7 +113,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 8. Vocabulary screen
 
-1. Open ☰ Vocabulary. Search by Hanzi (`学`), by pinyin without tones (`xuexi`), and by English
+1. Open ≡ → Vocabulary. Search by Hanzi (`学`), by pinyin without tones (`xuexi`), and by English
    (`library`).
 2. The filter chips *All / No audio / Suspended* work.
 3. Delete one word with ✕ or a long-press. *Delete HSK quick-add* removes only the HSK words.

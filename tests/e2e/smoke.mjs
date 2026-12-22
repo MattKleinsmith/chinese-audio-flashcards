@@ -101,6 +101,16 @@ async function main() {
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-sentences]');
     assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-words', 'tile-listen', 'tile-sentences']);
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 375, height: 640 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'home fits a small phone without scrolling');
+    await page.setViewportSize(size);
+    await page.click('[data-testid=nav-menu]');
+    assert.ok(await page.isVisible('[data-testid=nav-import]') && await page.isVisible('[data-testid=nav-vocab]'), 'import and vocabulary are in the menu');
+    await page.click('[data-testid=nav-settings]');
+    await page.waitForFunction(() => location.hash === '#/settings' && document.getElementById('nav-menu-items').hidden);
+    await page.goto(url + '#/');
+    await page.waitForSelector('[data-testid=tile-words]');
     assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/[1-9]\d*$/, 'listening starts from zero');
     assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
     const due = Number(await page.textContent('[data-testid=due-words]'));
@@ -134,26 +144,24 @@ async function main() {
     assert.equal(await audio.getAttribute('controls'), null, '<audio> has no controls attribute');
     ok('no duration/seek UI; single <audio> without controls');
     assert.match(await page.getAttribute('[data-testid=replay]', 'aria-label'), /^(Play|Pause|Resume) audio$/);
-    // One control row: restart, back 2 s, 0.25× toggle; none of them shows time.
-    assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['restart', 'rewind-2', 'speed-slow'], 'restart, −2s and 0.25× only');
-    assert.match(await page.locator('[data-testid=transport]').innerText(), /↺\s*−2s\s*0\.25×/);
+    // A word has two controls: restart, and one slow replay (natural speed again afterwards).
+    assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['restart', 'speed-slow']);
+    const rate = () => page.evaluate(() => document.querySelector('audio').playbackRate);
+    const plays = await page.evaluate(() => { const a = document.querySelector('audio'); window.__plays = 0; const play = a.play; a.play = function () { window.__plays++; return play.call(this); }; return window.__plays; });
     await page.click('[data-testid=speed-slow]');
-    await page.waitForFunction(() => Math.abs(document.querySelector('audio').playbackRate - 0.25) < 1e-6);
-    assert.equal(await page.getAttribute('[data-testid=speed-slow]', 'aria-checked'), 'true');
-    assert.equal(await page.evaluate(() => document.querySelector('audio').preservesPitch !== false), true, 'pitch preserved');
+    assert.deepEqual([await rate(), await page.evaluate(() => window.__plays)], [0.25, plays + 1], '0.25× replays the word slowly');
     await page.click('[data-testid=speed-slow]');
-    await page.waitForFunction(() => document.querySelector('audio').playbackRate === 1);
-    assert.equal(await page.getAttribute('[data-testid=speed-slow]', 'aria-checked'), 'false');
-    ok('control row (↺, −2s, 0.25×) works: toggle on → 0.25×, off → 1×');
+    assert.deepEqual([await rate(), await page.evaluate(() => window.__plays)], [0.25, plays + 2], 'and again: a button, not a toggle');
+    await page.click('[data-testid=restart]');
+    assert.equal(await rate(), 1, 'restart plays at natural speed');
+    ok('word controls: ↺ and a 0.25× replay button');
     // Pause / resume via the big button (headless Chromium has no audio output, but state flows).
     await page.evaluate(() => document.querySelector('audio').dispatchEvent(new Event('playing')));
     await page.waitForFunction(() => document.querySelector('[data-testid=replay]').getAttribute('aria-label') === 'Pause audio');
     await page.click('[data-testid=replay]');
     await page.waitForFunction(() => document.querySelector('[data-testid=replay]').getAttribute('aria-label') === 'Resume audio');
     assert.match(await page.textContent('[data-testid=replay]'), /Paused/);
-    await page.click('[data-testid=rewind-2]'); // rewinding while paused stays paused
-    assert.equal(await page.getAttribute('[data-testid=replay]', 'aria-label'), 'Resume audio');
-    ok('play → pause → rewind keeps paused state');
+    ok('play → pause');
     await page.waitForFunction(() => document.querySelector('audio').src.endsWith('.mp3'));
     const src = await page.evaluate(() => document.querySelector('audio').src);
     ok(`audio.src = …${src.slice(-40)}`);
@@ -245,6 +253,23 @@ async function main() {
       await page.waitForSelector('[data-testid=replay], [data-testid=summary]');
     }
     assert.ok(await page.isVisible('[data-testid=replay]'), '≥ 1 sentence unlocked');
+    // One control row: restart, back 2 s, 0.25× toggle; none of them shows time.
+    assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['restart', 'rewind-2', 'speed-slow'], 'restart, −2s and 0.25× only');
+    assert.match(await page.locator('[data-testid=transport]').innerText(), /↺\s*−2s\s*0\.25×/);
+    await page.click('[data-testid=speed-slow]');
+    await page.waitForFunction(() => Math.abs(document.querySelector('audio').playbackRate - 0.25) < 1e-6);
+    assert.equal(await page.getAttribute('[data-testid=speed-slow]', 'aria-checked'), 'true');
+    assert.equal(await page.evaluate(() => document.querySelector('audio').preservesPitch !== false), true, 'pitch preserved');
+    await page.click('[data-testid=speed-slow]');
+    await page.waitForFunction(() => document.querySelector('audio').playbackRate === 1);
+    assert.equal(await page.getAttribute('[data-testid=speed-slow]', 'aria-checked'), 'false');
+    ok('control row (↺, −2s, 0.25×) works: toggle on → 0.25×, off → 1×');
+    await page.evaluate(() => document.querySelector('audio').dispatchEvent(new Event('playing')));
+    await page.waitForFunction(() => document.querySelector('[data-testid=replay]').getAttribute('aria-label') === 'Pause audio');
+    await page.click('[data-testid=replay]');
+    await page.click('[data-testid=rewind-2]'); // rewinding while paused stays paused
+    assert.equal(await page.getAttribute('[data-testid=replay]', 'aria-label'), 'Resume audio');
+    ok('pause → rewind keeps paused state');
     assert.equal(await page.locator('[data-testid=card-label]').count(), 0, 'no kind/gender label on the card');
     assert.equal(await page.locator(FORBIDDEN).count(), 0);
     // Hints: one syllable of pinyin per tap; tapping a syllable shows its character.

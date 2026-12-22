@@ -1,13 +1,13 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
-// tiles (read words / hear words / hear sentences) with due · new counts and small vocab stats. PLAN §5.2.
+// tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
 import { h, relTime } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
-  { id: 'words', label: 'Read words', zh: '词', hint: 'See a word, recall its sound, then its meaning' },
-  { id: 'listen', label: 'Hear words', zh: '听', hint: 'Hear a word you can read' },
-  { id: 'sentences', label: 'Hear sentences', zh: '句', hint: 'Made of words you passed by ear' },
+  { id: 'words', label: 'Read words', zh: '词' },
+  { id: 'listen', label: 'Hear words', zh: '听' },
+  { id: 'sentences', label: 'Hear sentences', zh: '句' },
 ];
 
 function lastMode() {
@@ -32,6 +32,13 @@ export function render(root, app) {
 
   const stats = state.stats();
   const last = lastMode();
+  const totals = {
+    words: { done: stats.wordsRead, total: state.vocab.size, label: 'passed by sight', testid: 'stat-sight' },
+    listen: { done: stats.listen.passed, total: stats.listen.total, label: 'passed by ear', testid: 'stat-listen',
+      note: stats.wordsNoAudio ? `Your other ${stats.wordsNoAudio} words have no recording` : null },
+    sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences',
+      note: stats.sentencesUnlocked ? null : 'Pass words in Hear words to unlock the first ones' },
+  };
 
   // "Today" line per tile, read back from the review log in IndexedDB (not from memory), so it
   // doubles as confirmation that finished cards were saved on this device.
@@ -68,45 +75,33 @@ export function render(root, app) {
     tiles.append(h('div', { class: `tile${m.id === last ? ' last' : ''}`, 'data-testid': `tile-${m.id}` },
       h('div', { class: 'tile-head' },
         h('span', { class: 'tile-zh', lang: 'zh-Hans', 'aria-hidden': 'true' }, m.zh),
-        h('div', {},
+        h('div', { class: 'grow' },
           h('h2', {}, m.label),
-          h('p', { class: 'muted small' }, m.hint))),
-      h('p', { class: 'counts' },
-        h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), ' due · ',
-        h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new)), ' new'),
+          h('p', { class: 'counts' },
+            h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), ' due · ',
+            h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new)), ' new')),
+        h('button', {
+          class: `btn ${empty ? '' : 'primary'}`, type: 'button', 'data-testid': `start-${m.id}`,
+          'aria-label': `Start ${m.label}`,
+          // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
+          onclick: () => {
+            app.player.unlock();
+            try { localStorage.setItem('clf-last-mode', m.id); } catch { /* ignore */ }
+            app.navigate(`#/study/${m.id}`);
+          },
+        }, empty ? 'Extra' : 'Start')),
+      progress(totals[m.id]),
       c.waiting ? h('p', { class: 'muted small', 'data-testid': `waiting-${m.id}` }, `${c.waiting} new ${m.id === 'listen' ? 'to your ear ' : `word${c.waiting === 1 ? '' : 's'} `}once these reviews are done`) : null,
-      todayLine(m.id),
-      h('button', {
-        class: `btn ${empty ? '' : 'primary'} block`, type: 'button', 'data-testid': `start-${m.id}`,
-        'aria-label': `Start ${m.label}`,
-        // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
-        onclick: () => {
-          app.player.unlock();
-          try { localStorage.setItem('clf-last-mode', m.id); } catch { /* ignore */ }
-          app.navigate(`#/study/${m.id}`);
-        },
-      }, empty ? 'Study extra' : 'Start')));
+      todayLine(m.id)));
   }
   screen.append(tiles);
 
-  screen.append(h('section', { class: 'stats', 'aria-label': 'Stats' },
-    stat(`${stats.wordsRead}/${state.vocab.size}`, 'passed by sight', 'stat-sight'),
-    stat(`${stats.listen.passed}/${stats.listen.total}`, 'passed by ear', 'stat-listen'),
-    stat(`${stats.sentencesUnlocked}/${stats.sentencesTotal}`, 'sentences unlocked', 'stat-sentences')));
-  if (stats.wordsNoAudio) {
-    screen.append(h('p', { class: 'muted small', 'data-testid': 'no-audio-note' }, `${stats.wordsNoAudio} of your words have no recording, so they can’t be tested by ear.`));
-  }
-
-  screen.append(h('div', { class: 'row gap' },
-    h('a', { class: 'btn', href: '#/import', 'aria-label': 'Import more words' }, '+ Import words'),
-    h('a', { class: 'btn', href: '#/vocab', 'aria-label': 'View vocabulary' }, 'Vocabulary')));
-
-  if (stats.sentencesUnlocked === 0 && app.data.sentences.length) {
-    screen.append(h('p', { class: 'muted small' },
-      'No sentences unlocked yet. Each one unlocks once you have passed all its words in Hear words.'));
-  }
 }
 
-function stat(n, label, testid) {
-  return h('div', { class: 'stat' }, h('strong', { 'data-testid': testid }, String(n)), h('span', { class: 'muted small' }, label));
+/** How far along a mode is overall: "745/746 passed by sight" over a thin bar. */
+function progress({ done, total, label, testid, note }) {
+  return h('div', { class: 'progress' },
+    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done}/${total}`), ` ${label}`),
+    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })),
+    note ? h('p', { class: 'muted small' }, note) : null);
 }

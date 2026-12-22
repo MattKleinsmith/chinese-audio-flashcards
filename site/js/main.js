@@ -17,6 +17,17 @@ import * as vocab from './screens/vocab.js';
 import * as settings from './screens/settings.js';
 import * as activity from './screens/activity.js';
 
+// ---- Top-bar menu ----
+function setNavMenu(open) {
+  document.getElementById('nav-menu-items').hidden = !open;
+  document.getElementById('nav-menu').setAttribute('aria-expanded', String(open));
+}
+document.addEventListener('click', (e) => {
+  const onButton = e.target.closest('#nav-menu');
+  setNavMenu(!!onButton && document.getElementById('nav-menu-items').hidden);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNavMenu(false); });
+
 const ROUTES = [
   { re: /^#?\/?$/, screen: home, name: 'home' },
   { re: /^#\/study\/(words|listen|sentences)$/, screen: study, name: 'study' },
@@ -53,6 +64,7 @@ function route() {
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   dismissToast();
   document.body.dataset.route = match.name;
+  setNavMenu(false);
   document.getElementById('nav-back').hidden = match.name === 'home';
   clear(root);
   try {

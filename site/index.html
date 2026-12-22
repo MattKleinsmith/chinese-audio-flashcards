@@ -35,7 +35,14 @@
       <span class="brand-en">Listening Cards</span>
     </a>
     <span class="topbar-spacer"></span>
-    <a class="icon-btn" id="nav-settings" href="#/settings" aria-label="Settings">&#9881;&#xFE0E;</a>
+    <span class="menu-wrap">
+      <button class="icon-btn" id="nav-menu" type="button" aria-label="Menu" aria-haspopup="menu" aria-expanded="false" data-testid="nav-menu">&#8801;</button>
+      <span class="menu" id="nav-menu-items" role="menu" hidden>
+        <a role="menuitem" href="#/vocab" data-testid="nav-vocab">Vocabulary</a>
+        <a role="menuitem" href="#/import" data-testid="nav-import">Import words</a>
+        <a role="menuitem" href="#/settings" data-testid="nav-settings">Settings</a>
+      </span>
+    </span>
   </header>
   <main id="app" tabindex="-1">
     <div class="loading" id="boot-loading">

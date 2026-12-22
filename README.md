@@ -19,10 +19,11 @@ you can do a few reps while waiting in line.
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
 2. **Study**: tap *Start* on one of the three modes (below). Audio plays automatically. The big
-   button pauses and resumes; the row under it restarts the clip (↺), jumps back 2 s (tap
+   button pauses and resumes. For a word, ↺ replays it and 0.25× replays it slowly once. For a
+   sentence, the row restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. Keyboard: space
-   play/pause, ← back 2 s, r restart, s 0.25× toggle, 1–4 grade,
+   play/pause, ← back 2 s, r restart, s 0.25×, 1–4 grade,
    z or Backspace undo, h hint. **Hint** (front of the card) reveals the pinyin of one more syllable per tap, as spoken; tap a
    revealed syllable to see its character. Hints used are recorded in the activity log. The ↶ button brings back the previous card, revealed, with its grade
    reverted, handy for showing someone the card you just did.

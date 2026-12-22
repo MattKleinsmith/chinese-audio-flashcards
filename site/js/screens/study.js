@@ -2,7 +2,8 @@
 // Reading a word (kind 'word') takes three steps: characters, silently → pinyin and the
 // recording, if there is one → meaning and the grade bar.
 // Hearing a word (kind 'listen') or a sentence:
-// Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle),
+// Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle; for a
+// single word just restart and "replay at 0.25×"),
 // a 0.25× slow-down toggle, a Hint button and Show answer.
 // Back: word card (hanzi, tone-coloured pinyin, definitions, HSK badge) or sentence card
 // (tappable tokens with per-character pinyin in a two-row CSS grid, definition popover,
@@ -34,7 +35,8 @@ export function render(root, app, [mode]) {
   const { state, data, player } = app;
   const modeInfo = MODES.find((m) => m.id === mode) || MODES[0];
   const settings = state.settings;
-  player.setRate(normaliseRate(settings.rate));
+  const isWords = mode !== 'sentences'; // single words, seen or heard
+  player.setRate(isWords ? 1 : normaliseRate(settings.rate));
   dismissToast(0); // the card needs the whole screen
 
   const session = {
@@ -126,19 +128,24 @@ export function render(root, app, [mode]) {
   const transport = h('div', { class: 'transport', role: 'group', 'aria-label': 'Playback controls', 'data-testid': 'transport',
     onclick: (e) => e.stopPropagation() },
     h('button', { class: 'tbtn', type: 'button', 'data-testid': 'restart', 'aria-label': 'Restart from the beginning', title: 'Restart',
-      onclick: () => { if (clip) player.restart(); } }, '↺'),
-    ...REWIND_STEPS.map((sec) => h('button', {
+      onclick: () => playCurrent() }, '↺'),
+    ...(isWords ? [] : REWIND_STEPS).map((sec) => h('button', {
       class: 'tbtn', type: 'button', 'data-testid': `rewind-${sec}`, 'aria-label': `Go back ${sec} second${sec === 1 ? '' : 's'}`,
       onclick: () => { if (clip) player.seekBy(-sec); },
     }, fmtStep(sec))));
 
-  // One slow-down toggle: 0.25× (pitch preserved) on, natural speed off. Remembered.
-  const slowBtn = h('button', {
+  // Sentences: a slow-down toggle, 0.25× (pitch preserved) on, natural speed off. Remembered.
+  // Words: a button that replays the word once at 0.25×; everything else plays at natural speed.
+  const slowBtn = isWords ? h('button', {
+    class: 'tbtn', type: 'button', 'data-testid': 'speed-slow', 'aria-label': `Replay at ${SLOW_RATE}×`,
+    onclick: () => playCurrent(SLOW_RATE),
+  }, `${SLOW_RATE}×`) : h('button', {
     class: 'tbtn speed-toggle', type: 'button', role: 'switch', 'data-testid': 'speed-slow', 'aria-label': `Slow down to ${SLOW_RATE}×`,
     onclick: () => setRate(player.rate === SLOW_RATE ? 1 : SLOW_RATE),
   }, `${SLOW_RATE}×`);
   transport.append(slowBtn); // same row as restart / rewind
   function paintSpeeds() {
+    if (isWords) return;
     const on = player.rate === SLOW_RATE;
     slowBtn.classList.toggle('active', on);
     slowBtn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -151,6 +158,7 @@ export function render(root, app, [mode]) {
   paintSpeeds();
 
   const setAudioState = (st) => {
+    if (isWords && st === 'ended') player.setRate(1); // the slow replay is over
     const playing = st === 'playing' || st === 'loading';
     replayBtn.classList.toggle('playing', playing);
     replayBtn.classList.toggle('paused', st === 'paused');
@@ -165,8 +173,10 @@ export function render(root, app, [mode]) {
   /** A word to read stays silent until its pinyin is shown: the sound is part of the answer. */
   const audioReady = () => !!clip && (item?.kind !== 'word' || soundShown);
 
-  async function playCurrent() {
+  /** Play from the start. `rate` applies to words only; sentences keep the toggle's speed. */
+  async function playCurrent(rate = 1) {
     if (!audioReady()) return;
+    if (isWords) player.setRate(rate);
     const res = await player.play(data.clipUrl(clip.file));
     if (res === 'blocked') setAudioState('blocked');
   }
@@ -618,19 +628,19 @@ export function render(root, app, [mode]) {
       h('a', { class: 'btn grow', href: '#/', 'data-testid': 'study-home', 'aria-label': 'Home' }, 'Home')));
   }
 
-  // ---- Keyboard: space = play/pause, Enter = next step, ← = back 2 s,
-  //      r = restart, s = 0.25× toggle, 1–4 = grade --------------------------------------
+  // ---- Keyboard: space = play/pause, Enter = next step, ← = back 2 s (sentences),
+  //      r = restart, s = 0.25×, 1–4 = grade --------------------------------------
   const onKey = (e) => {
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
     if (e.key === 'Escape' && popover) { closePopover(); return; }
     if (e.ctrlKey || e.metaKey || !item) return;
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); advance(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (audioReady()) player.seekBy(-REWIND_STEPS[0]); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (audioReady() && !isWords) player.seekBy(-REWIND_STEPS[0]); }
     else if (e.key === 'r' || e.key === 'R') playCurrent();
     else if ((e.key === 'h' || e.key === 'H') && !revealed) { e.preventDefault(); showHint(); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
-    else if (e.key === 's' || e.key === 'S') setRate(player.rate === SLOW_RATE ? 1 : SLOW_RATE);
+    else if (e.key === 's' || e.key === 'S') slowBtn.click();
     else if (revealed) { const g = GRADES.find((x) => x.key === e.key); if (g) { e.preventDefault(); grade(g.id); } }
   };
   document.addEventListener('keydown', onKey);
