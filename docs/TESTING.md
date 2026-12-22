@@ -42,7 +42,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 4. Study words
 
-1. Home → **Read words** tile → **Start**.
+1. Home → tap **Read words**.
 2. **Read words**: the card shows the characters, silently. *Show pinyin* adds the pinyin and plays the
    recording; *Show meaning* adds the definition and the grade buttons. **Hear words** and **Hear
    sentences** start with audio only; use those for the listening checks below. The clip should
@@ -82,7 +82,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 5. Study sentences
 
-1. Home → **Hear sentences** (unlocks as you pass words in Hear words) → **Start**. The front shows only the audio controls; nothing gives
+1. Home → **Hear sentences** (unlocks as you pass words in Hear words). The front shows only the audio controls; nothing gives
    away the text.
 2. If the tile says 0 new and 0 due, go to Settings → *Unknown words allowed per sentence* → 1 or 2.
 3. Reveal the answer. The sentence is split into words, with each character's pinyin

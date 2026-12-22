@@ -107,10 +107,10 @@ test('due word cards are sorted by due date and hold back new words until they a
   ]);
   const q = buildQueue(base({ vocab, cards }));
   assert.deepEqual(q.map((c) => c.ref), [wid('我'), wid('老师')]);
-  assert.deepEqual(queueStats(base({ vocab, cards })).words, { due: 2, new: 0, waiting: 1 });
+  assert.partialDeepStrictEqual(queueStats(base({ vocab, cards })).words, { due: 2, new: 0, waiting: 1 });
   assert.equal(buildQueue(base({ vocab, cards, extra: true })).length, 2, '"extra" does not get around the reviews');
   for (const c of cards.values()) c.state.due = NOW + 3 * DAY;
-  assert.deepEqual(queueStats(base({ vocab, cards })).words, { due: 0, new: 1, waiting: 0 });
+  assert.partialDeepStrictEqual(queueStats(base({ vocab, cards })).words, { due: 0, new: 1, waiting: 0 });
 });
 
 test('per-day new caps count cards introduced today; extra ignores the cap', () => {
@@ -177,7 +177,7 @@ test('new words enter the queue with the daily cap, carry vocab data, and wait f
   ]);
   cards.get(`word:${wid('学习')}`).state.due = NOW - DAY;
   assert.deepEqual(buildQueue(input).map((c) => c.ref), [wid('学习')]);
-  assert.deepEqual(queueStats(input).words, { due: 1, new: 0, waiting: 2 });
+  assert.partialDeepStrictEqual(queueStats(input).words, { due: 1, new: 0, waiting: 2 });
 });
 
 test('words without a recording are studied too; words marked known never are', () => {
@@ -232,4 +232,9 @@ test('unlockProgress counts unlocked sentences out of all, now and with other ca
   const total = queueStats(input).sentencesTotal;
   assert.deepEqual(unlockProgress(input), { unlocked: 0, total });
   assert.deepEqual(unlockProgress(input, new Map(heard('喜欢', '图书馆'))), { unlocked: 1, total });
+});
+
+test('new words report their HSK levels, waiting or not', () => {
+  const st = queueStats(base({ vocab: vocabOf('学习', '朋友') }));
+  assert.deepEqual(st.words.newLevels, [1]);
 });

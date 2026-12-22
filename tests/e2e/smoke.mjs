@@ -105,6 +105,10 @@ async function main() {
     await page.setViewportSize({ width: 375, height: 640 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'home fits a small phone without scrolling');
     await page.setViewportSize(size);
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.tile')].every((t) => {
+      const r = t.getBoundingClientRect();
+      return [[8, 8], [r.width - 8, r.height - 8]].every(([x, y]) => document.elementFromPoint(r.left + x, r.top + y)?.closest('.tile-start'));
+    })), 'the whole card is the button');
     await page.click('[data-testid=nav-menu]');
     assert.ok(await page.isVisible('[data-testid=nav-import]') && await page.isVisible('[data-testid=nav-vocab]'), 'import and vocabulary are in the menu');
     await page.click('[data-testid=nav-settings]');
@@ -211,7 +215,7 @@ async function main() {
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=today-reviews-words]');
     assert.equal((await page.textContent('[data-testid=today-reviews-words]')).trim(), '1');
-    assert.match(await page.textContent('[data-testid=today-words]'), /Today: 1 review · 1 card · ✓ saved just now/);
+    assert.match(await page.textContent('[data-testid=today-words]'), /Today: 1 review · 1 card$/);
     ok('home tile shows today\'s saved reviews after a reload');
     const dbg = await page.evaluate(() => window.__clf.debug());
     assert.equal(dbg.dbMode, 'idb');
@@ -463,10 +467,9 @@ async function main() {
     await p3.goto(url + '#/');
     assert.match(await toastText(p3), /3 words carried over from Hack Chinese/);
     assert.equal((await p3.textContent('[data-testid=due-words]')).trim(), '2');
-    assert.equal((await p3.textContent('[data-testid=new-words]')).trim(), '0', 'no new words while reviews are due');
     ok('2 due, 0 new; 1 not yet due, 1 known');
     const canIntroduce = !!hsk;
-    if (canIntroduce) assert.match(await p3.textContent('[data-testid=waiting-words]'), /8 new words once these reviews are done/);
+    if (canIntroduce) assert.match(await p3.textContent('[data-testid=tile-words] .counts'), /^2 due, then 8 new \(HSK \d.*\)$/);
     await p3.click('[data-testid=start-words]');
     const answer = async (g) => {
       const n = await p3.textContent('[data-testid=session-count]');

@@ -6,7 +6,8 @@
 //   add: { s, t?, p? } marks a brand-new word that joins the vocab when it is first graded
 //   unlocks: how many sentences that word makes comprehensible
 // queueStats(input) → { words: {due,new,waiting}, listen: {due,new,waiting,passed,total},
-//                       sentences: {due,new}, wordsRead, wordsNoAudio, sentencesUnlocked, sentencesTotal }
+//                       sentences: {due,new}, wordsRead, sentencesUnlocked, sentencesTotal }
+// `newLevels` in words lists the HSK levels of the next new words (0 = not in HSK), lowest first.
 //
 // Three independent modes:
 //   words      see a word     cards `word:<id>`      every vocab word, plus new words to learn
@@ -184,7 +185,7 @@ function candidates(input) {
   // listening card is suspended) counts as soon as it is in the vocab, or its sentences would stay
   // locked forever; `heard` holds only the words really passed.
   const earSet = new Set(); const heard = new Set();
-  let listenTotal = 0; let wordsRead = 0; let wordsNoAudio = 0;
+  let listenTotal = 0; let wordsRead = 0;
   vocabList.forEach((v, order) => {
     const w = resolve(v.s, v.t);
     const listenCard = w && cards.get(`listen:${w.id}`);
@@ -194,7 +195,6 @@ function candidates(input) {
     if (!w || seenWords.has(w.id)) return;
     seenWords.add(w.id);
     if (v.known || passed(cards.get(`word:${w.id}`))) wordsRead++;
-    if (!(w.clips || []).length) wordsNoAudio++;
     const cand = { ref: w.id, word: w, order, addedAt: v.addedAt || 0 };
     if (!v.known) wordCands.push({ ...cand, cardId: `word:${w.id}`, kind: 'word' });
     if (!testable) return;
@@ -208,7 +208,7 @@ function candidates(input) {
   const sentCands = goodSentences.filter((s) => isSentenceUnlocked(s, earSet, settings.threshold, heard))
     .map((s) => ({ cardId: `sentence:${s.id}`, kind: 'sentence', ref: s.id, sentence: s }));
 
-  return { settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences, earSet, heard, listenTotal, wordsRead, wordsNoAudio };
+  return { settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences, earSet, heard, listenTotal, wordsRead };
 }
 
 /** Sentences unlocked now, out of all: { unlocked, total }. `cards` overrides input.cards. */
@@ -221,7 +221,7 @@ export function unlockProgress(input, cards = input.cards) {
 function analyse(input) {
   const {
     settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences,
-    earSet, heard, listenTotal, wordsRead, wordsNoAudio,
+    earSet, heard, listenTotal, wordsRead,
   } = candidates(input);
   const now = input.nowMs ?? Date.now();
   const exclude = input.exclude || new Set();
@@ -297,6 +297,7 @@ function analyse(input) {
       return { cardId: `word:${w.id}`, kind: 'word', ref: w.id, unlocks, add: { s, ...(w.t && w.t !== s ? { t: w.t } : {}), ...(w.p ? { p: w.p } : {}) } };
     }));
   }
+  const newLevels = [...new Set(newW.map((c) => (c.word || resolve(c.add.s)).hsk || 0))].sort((a, b) => (a || 99) - (b || 99));
   const waitingW = W.due.length ? newW.length : 0;
   if (waitingW) newW = [];
 
@@ -313,7 +314,7 @@ function analyse(input) {
   const waitingL = L.due.length ? newL.length : 0;
   if (waitingL) newL = [];
 
-  return { W, L, S, newW, newL, waitingW, waitingL, capS, size, sentCands, heard, listenTotal, wordsRead, wordsNoAudio, sentencesTotal: goodSentences.length };
+  return { W, L, S, newW, newL, newLevels, waitingW, waitingL, capS, size, sentCands, heard, listenTotal, wordsRead, sentencesTotal: goodSentences.length };
 }
 
 const strip = (c) => ({ cardId: c.cardId, kind: c.kind, ref: c.ref, ...(c.add ? { add: c.add } : {}), ...(c.unlocks !== undefined ? { unlocks: c.unlocks } : {}) });
@@ -334,13 +335,12 @@ export function buildQueue(input) {
 
 /** Counts for the home screen tiles and stats. */
 export function queueStats(input) {
-  const { W, L, S, newW, newL, waitingW, waitingL, capS, sentCands, heard, listenTotal, wordsRead, wordsNoAudio, sentencesTotal } = analyse(input);
+  const { W, L, S, newW, newL, newLevels, waitingW, waitingL, capS, sentCands, heard, listenTotal, wordsRead, sentencesTotal } = analyse(input);
   return {
-    words: { due: W.due.length, new: newW.length, waiting: waitingW },
+    words: { due: W.due.length, new: newW.length, waiting: waitingW, newLevels },
     listen: { due: L.due.length, new: newL.length, waiting: waitingL, passed: heard.size, total: listenTotal },
     sentences: { due: S.due.length, new: Math.min(capS, S.fresh.length) },
     wordsRead,
-    wordsNoAudio,
     sentencesUnlocked: sentCands.length,
     sentencesTotal,
   };

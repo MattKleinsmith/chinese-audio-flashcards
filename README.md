@@ -18,7 +18,7 @@ you can do a few reps while waiting in line.
    automatically, and you can fix the mapping in the preview. Imports add up across files,
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
-2. **Study**: tap *Start* on one of the three modes (below). Audio plays automatically. The big
+2. **Study**: tap one of the three modes (below). Audio plays automatically. The big
    button pauses and resumes. For a word, ↺ replays it and 0.25× replays it slowly once. For a
    sentence, the row restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the

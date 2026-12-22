@@ -56,5 +56,5 @@ test('real data: every carried-over word is studyable, and new HSK 2 words wait 
   assert.ok(before.due > 200, `${before.due} due`);
   assert.deepEqual([before.new, before.waiting], [0, 8]);
   for (const c of plan.cards) c.state.due = at + 30 * DAY;
-  assert.deepEqual(queueStats(input).words, { due: 0, new: 8, waiting: 0 });
+  assert.partialDeepStrictEqual(queueStats(input).words, { due: 0, new: 8, waiting: 0 });
 });

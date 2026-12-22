@@ -147,6 +147,12 @@ export function relTime(ts) {
 /** Badge text for an HSK level; the syllabus lists levels 7–9 jointly (stored as 7). */
 export const hskLabel = (n) => `HSK ${n >= 7 ? '7–9' : n}`;
 
+/** Several levels: [2, 3] → "HSK 2 and HSK 3"; 0 stands for words outside HSK. */
+export function hskLevels(levels) {
+  const names = levels.map((n) => (n ? hskLabel(n) : 'not in HSK'));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
+}
+
 /** Plural helper: plural(3, 'word') → "3 words". */
 export function plural(n, word, pluralWord = word + 's') {
   return `${n} ${n === 1 ? word : pluralWord}`;

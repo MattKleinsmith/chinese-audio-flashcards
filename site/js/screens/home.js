@@ -1,7 +1,7 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
 // tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
-import { h, relTime } from '../util.js';
+import { h, relTime, hskLevels } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
@@ -9,10 +9,6 @@ export const MODES = [
   { id: 'listen', label: 'Hear words', zh: '听' },
   { id: 'sentences', label: 'Hear sentences', zh: '句' },
 ];
-
-function lastMode() {
-  try { return localStorage.getItem('clf-last-mode') || ''; } catch { return ''; }
-}
 
 export function render(root, app) {
   const { state } = app;
@@ -31,17 +27,14 @@ export function render(root, app) {
   }
 
   const stats = state.stats();
-  const last = lastMode();
   const totals = {
     words: { done: stats.wordsRead, total: state.vocab.size, label: 'passed by sight', testid: 'stat-sight' },
-    listen: { done: stats.listen.passed, total: stats.listen.total, label: 'passed by ear', testid: 'stat-listen',
-      note: stats.wordsNoAudio ? `Your other ${stats.wordsNoAudio} words have no recording` : null },
+    listen: { done: stats.listen.passed, total: stats.listen.total, label: 'passed by ear', testid: 'stat-listen' },
     sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences',
       note: stats.sentencesUnlocked ? null : 'Pass words in Hear words to unlock the first ones' },
   };
 
-  // "Today" line per tile, read back from the review log in IndexedDB (not from memory), so it
-  // doubles as confirmation that finished cards were saved on this device.
+  // "Today" line per tile, read back from the review log in IndexedDB (not from memory).
   const todayEls = new Map();
   const todayLine = (mode) => {
     const el = h('p', { class: 'today small', 'data-testid': `today-${mode}` }, '');
@@ -59,8 +52,7 @@ export function render(root, app) {
       if (t.reviews) {
         el.append(h('span', { class: 'today-count' }, 'Today: ',
           h('strong', { 'data-testid': `today-reviews-${mode}` }, String(t.reviews)), ` review${t.reviews === 1 ? '' : 's'} · `,
-          h('strong', {}, String(t.cards)), ` card${t.cards === 1 ? '' : 's'}`),
-          h('span', { class: 'saved' }, ` · ✓ saved ${relTime(sum.last)}`));
+          h('strong', {}, String(t.cards)), ` card${t.cards === 1 ? '' : 's'}`));
       } else if (sum.last) {
         el.append(h('span', { class: 'muted' }, `Nothing yet today · last session ${relTime(sum.last)}`));
       } else {
@@ -72,26 +64,23 @@ export function render(root, app) {
   for (const m of MODES) {
     const c = stats[m.id];
     const empty = c.due + c.new === 0;
-    tiles.append(h('div', { class: `tile${m.id === last ? ' last' : ''}`, 'data-testid': `tile-${m.id}` },
+    tiles.append(h('div', { class: 'tile', 'data-testid': `tile-${m.id}` },
       h('div', { class: 'tile-head' },
         h('span', { class: 'tile-zh', lang: 'zh-Hans', 'aria-hidden': 'true' }, m.zh),
         h('div', { class: 'grow' },
-          h('h2', {}, m.label),
+          // Stretched over the whole card by CSS, so a tap anywhere on it starts the mode.
+          h('h2', {}, h('button', {
+            class: 'tile-start', type: 'button', 'data-testid': `start-${m.id}`,
+            'aria-label': `Start ${m.label}`,
+            // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
+            onclick: () => { app.player.unlock(); app.navigate(`#/study/${m.id}`); },
+          }, m.label)),
           h('p', { class: 'counts' },
-            h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), ' due · ',
-            h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new)), ' new')),
-        h('button', {
-          class: `btn ${empty ? '' : 'primary'}`, type: 'button', 'data-testid': `start-${m.id}`,
-          'aria-label': `Start ${m.label}`,
-          // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
-          onclick: () => {
-            app.player.unlock();
-            try { localStorage.setItem('clf-last-mode', m.id); } catch { /* ignore */ }
-            app.navigate(`#/study/${m.id}`);
-          },
-        }, empty ? 'Extra' : 'Start')),
+            h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), c.waiting ? ' due, then ' : ' due · ',
+            h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new || c.waiting || 0)), ' new',
+            c.newLevels?.length ? ` (${hskLevels(c.newLevels)})` : null)),
+        h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty ? h('span', { class: 'small' }, 'Extra') : null, '›')),
       progress(totals[m.id]),
-      c.waiting ? h('p', { class: 'muted small', 'data-testid': `waiting-${m.id}` }, `${c.waiting} new ${m.id === 'listen' ? 'to your ear ' : `word${c.waiting === 1 ? '' : 's'} `}once these reviews are done`) : null,
       todayLine(m.id)));
   }
   screen.append(tiles);
