@@ -15,7 +15,11 @@ jobs:
       - run: sed -i "s/__BUILD_SHA__/${GITHUB_SHA::7}/" site/sw.js site/index.html
       - uses: actions/configure-pages@v5
         with: { enablement: true }  # tries to enable Pages automatically; if it fails, enable once in Settings → Pages (Source: GitHub Actions)
+      # Same layout as "Deploy from a branch": the app under /site/, a redirect at the root. That
+      # deploy runs on every push too, and whichever finishes last wins, so they must match or
+      # the installed app's address (/site/) stops working.
+      - run: mkdir _pages && cp -r index.html .nojekyll site _pages/
       - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
+        with: { path: _pages, include-hidden-files: true }
       - id: deployment
         uses: actions/deploy-pages@v4

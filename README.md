@@ -76,11 +76,9 @@ export did not include review dates. The file is committed, so in a public repo 
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` deploys `site/` on every push to `main` (and to the dev branch)
-when the Pages source is **GitHub Actions** (Settings → Pages → Build and deployment). If the
-source is instead **Deploy from a branch** at the repository root, the root `index.html`
-redirects to `site/` and `.nojekyll` stops Jekyll from rewriting anything, so the app works
-either way. The Actions deploy also stamps the short git SHA into the service worker and
+Two deploys run on every push to `main`: `.github/workflows/pages.yml` and GitHub's own "Deploy from
+a branch". The last one to finish wins, so both publish the same layout: the app under `/site/`, and
+the root `index.html`, which redirects there. The Actions deploy also stamps the short git SHA into the service worker and
 into Settings → About.
 
 ## Development
