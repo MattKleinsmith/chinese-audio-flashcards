@@ -217,11 +217,13 @@ export function render(root, app, [mode]) {
     app.session = { mode, done: session.done, total: session.queue.length, pos: session.pos, revealed, cardId: item?.cardId || null };
   }
 
+  /** One voice per review; the next review of the word moves on to the next voice. */
   function chooseClip(kind, c, st) {
     if (kind === 'sentence') return c.clip;
     const usable = (c.clips || []).filter((x) => !state.suspendedClips.has(clipKey(x)));
     if (!usable.length) return null;
-    return usable[(st?.reps || 0) % usable.length];
+    const start = [...c.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 0); // words start on different voices
+    return usable[(start + (st?.reps || 0)) % usable.length];
   }
 
   function clipFor(it) {

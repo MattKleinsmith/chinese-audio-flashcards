@@ -1,7 +1,7 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
 // tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
-import { h, relTime, hskLevels } from '../util.js';
+import { h, hskLevels } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
@@ -53,8 +53,6 @@ export function render(root, app) {
         el.append(h('span', { class: 'today-count' }, 'Today: ',
           h('strong', { 'data-testid': `today-reviews-${mode}` }, String(t.reviews)), ` review${t.reviews === 1 ? '' : 's'} · `,
           h('strong', {}, String(t.cards)), ` card${t.cards === 1 ? '' : 's'}`));
-      } else if (sum.last) {
-        el.append(h('span', { class: 'muted' }, `Nothing yet today · last session ${relTime(sum.last)}`));
       } else {
         el.remove();
       }
