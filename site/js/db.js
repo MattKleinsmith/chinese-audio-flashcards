@@ -1,6 +1,6 @@
 // db.js — promise-based IndexedDB wrapper (db "clf", version 1) with an in-memory fallback.
 // Stores (PLAN §5.1):
-//   vocab    key s        { s, t?, p?, d?, addedAt, source: "import"|"hsk", listName? }
+//   vocab    key s        { s, t?, p?, d?, addedAt, source: "import"|"hsk"|"hackchinese"|"new", listName?, known? }
 //   cards    key cardId   { cardId, kind, ref, state, suspended?, introducedAt?, createdAt }
 //   reviews  key id (auto){ id, cardId, ts, grade, elapsedMs }   — append-only log
 //   settings key key      { key, value }
@@ -27,13 +27,13 @@ export const DEFAULT_SETTINGS = {
   showTranslation: false,
   showPinyin: false,
   showSpacing: false,
-  showWordModes: false,
+  showMixed: false,
   threshold: 0,
-  newWords: 15,
+  newWords: 8,
+  newWordLevel: 2,
   newSentences: 10,
   sessionSize: 20,
   dayStart: 4,
-  mirrorHcDeletions: false,
 };
 
 const req2p = (req) => new Promise((resolve, reject) => {

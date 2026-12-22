@@ -101,7 +101,7 @@ export function render(root, app) {
         showT && h('td', { lang: 'zh-Hant' }, e.t || ''),
         h('td', {}, e.p || ''),
         h('td', { class: 'def' }, e.d || ''),
-        h('td', { class: data.lookup(e.s) ? 'ok' : 'muted' }, data.lookup(e.s) ? '♪' : '–')))));
+        h('td', { class: data.hasAudio(e.s) ? 'ok' : 'muted' }, data.hasAudio(e.s) ? '♪' : '–')))));
     preview.append(h('div', { class: 'table-wrap' }, table));
 
     const r = result.report;
@@ -150,7 +150,7 @@ export function render(root, app) {
   }));
   const hskSection = h('section', { class: 'card', id: 'hsk' },
     h('h2', {}, 'Quick start with HSK levels'),
-    h('p', { class: 'muted small' }, 'Adds every word of the chosen HSK 2.0 levels that has audio. Good for trying the app without an export file.'),
+    h('p', { class: 'muted small' }, 'Adds every word of the chosen HSK 3.0 levels (November 2025 syllabus) that has audio. Good for trying the app without an export file.'),
     h('div', { class: 'hsk-grid' }, levels.map((n, i) => h('label', { class: 'check', for: `hsk-${n}` }, checks[i],
       h('span', {}, `HSK ${n}`), h('span', { class: 'muted small' }, `${data.hskCounts[n] || 0}`)))),
     h('button', {
@@ -172,8 +172,8 @@ export function render(root, app) {
   const screen = h('div', { class: 'screen import' },
     h('h1', {}, 'Import words'),
     h('section', { class: 'card' },
-      h('h2', {}, 'From Hack Chinese'),
-      h('p', { class: 'muted small' }, 'In Hack Chinese open a list → List Options (⋮) → Export. Repeat for each list; imports add up and re-importing is harmless. Any CSV/TSV/TXT with one word per line or a column of characters also works.'),
+      h('h2', {}, 'From a file or list'),
+      h('p', { class: 'muted small' }, 'Any CSV/TSV/TXT with one word per line or a column of characters works. Imports add up and re-importing is harmless.'),
       h('label', { class: 'btn block file-btn', for: 'import-file' }, 'Choose files…', fileInput),
       h('label', { class: 'field stacked', for: 'import-text' }, h('span', {}, 'Or paste words'), textarea),
       h('button', { class: 'btn block', type: 'button', 'data-testid': 'import-preview-btn', 'aria-label': 'Preview pasted words', onclick: previewPaste }, 'Preview')),

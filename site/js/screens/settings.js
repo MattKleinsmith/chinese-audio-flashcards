@@ -1,9 +1,8 @@
 // screens/settings.js — study settings, theme, backup/restore, danger zone and About
 // (audio sources with licences and links, app version, data build date). PLAN §5.8.
 
-import { h, downloadJSON, ymd, readFileText, plural } from '../util.js';
+import { h, hskLabel, downloadJSON, ymd, readFileText, plural } from '../util.js';
 import { RATES, normaliseRate } from '../audio.js';
-import { lastSync, describeSync } from '../sync.js';
 
 function toggle(app, key, label, hint) {
   const input = h('input', {
@@ -22,7 +21,7 @@ function select(app, key, label, options, { hint, parse = Number, onChange } = {
   return h('label', { class: 'setting', for: `set-${key}` }, h('span', {}, label, hint ? h('small', { class: 'muted' }, hint) : null), sel);
 }
 
-function number(app, key, label, min, max) {
+function number(app, key, label, min, max, hint) {
   const input = h('input', {
     type: 'number', inputmode: 'numeric', id: `set-${key}`, 'data-testid': `set-${key}`, min: String(min), max: String(max),
     value: String(app.state.settings[key]), 'aria-label': label,
@@ -32,7 +31,7 @@ function number(app, key, label, min, max) {
       app.state.setSetting(key, v);
     },
   });
-  return h('label', { class: 'setting', for: `set-${key}` }, h('span', {}, label), input);
+  return h('label', { class: 'setting', for: `set-${key}` }, h('span', {}, label, hint ? h('small', { class: 'muted' }, hint) : null), input);
 }
 
 function themeSelect() {
@@ -76,15 +75,9 @@ export function render(root, app) {
   const sources = (m.sources || []).map((s) => h('li', {},
     h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.name || s.id),
     ` — ${s.license || 'licence unknown'}`,
-    s.kind ? h('span', { class: 'muted small' }, ` · ${s.kind} audio`) : null,
+    s.kind === 'word' || s.kind === 'sentence' ? h('span', { class: 'muted small' }, ` · ${s.kind} audio`) : null,
     s.synthetic ? h('span', { class: 'badge' }, 'TTS') : null));
   const hasCedict = (m.sources || []).some((s) => /cedict/i.test(`${s.id} ${s.name}`));
-
-  const syncStatus = h('p', { class: 'small', 'data-testid': 'sync-status' }, 'Checking…');
-  lastSync(app).then((rec) => {
-    syncStatus.textContent = !rec || rec.status === 'none' ? 'No export in the site yet.'
-      : rec.status === 'error' ? `Last check failed: ${rec.message}` : describeSync(rec) || 'Not synced yet.';
-  });
 
   root.append(h('div', { class: 'screen settings' },
     h('h1', {}, 'Settings'),
@@ -92,7 +85,7 @@ export function render(root, app) {
     h('section', { class: 'card' },
       h('h2', {}, 'Study'),
       toggle(app, 'autoplay', 'Autoplay audio', 'Play each clip when the card appears'),
-      toggle(app, 'showWordModes', 'Show Words and Mixed modes', 'Off = only Sentences on the home screen'),
+      toggle(app, 'showMixed', 'Show Mixed mode', 'Words and sentences in one session'),
       select(app, 'rate', 'Playback speed', RATES.map((r) => [r, r === 1 ? '1× (natural speed)' : `${r}× — pitch preserved`]), {
         parse: (v) => normaliseRate(v), onChange: (v) => app.player.setRate(v),
       }),
@@ -103,30 +96,12 @@ export function render(root, app) {
       toggle(app, 'showDefinition', 'Show definition on word cards'),
       toggle(app, 'showTranslation', 'Show machine translation of sentences', 'Also switchable on each card; word meanings are from CC-CEDICT'),
       select(app, 'threshold', 'Unknown words allowed per sentence', [[0, '0 (only known words)'], [1, '1'], [2, '2']]),
-      number(app, 'newWords', 'New words per day', 0, 500),
+      number(app, 'newWords', 'New words per day', 0, 500, 'Shown once all due words are reviewed. Picks words that unlock sentences, lowest HSK level first'),
+      select(app, 'newWordLevel', 'New words start at', [1, 2, 3, 4, 5, 6, 7].map((n) => [n, hskLabel(n)]), { hint: 'Levels follow the November 2025 HSK 3.0 syllabus' }),
       number(app, 'newSentences', 'New sentences per day', 0, 500),
       number(app, 'sessionSize', 'Cards per session', 1, 500),
       select(app, 'dayStart', 'Day starts at', hours),
       themeSelect()),
-
-    h('section', { class: 'card', 'data-testid': 'hc-sync' },
-      h('h2', {}, 'Hack Chinese sync'),
-      h('p', { class: 'muted small' },
-        'A daily GitHub Action downloads your “all studied words” export into this site; the app adds any new words automatically on open. ',
-        'Set the HACKCHINESE_EMAIL and HACKCHINESE_PASSWORD repository secrets to enable it (see the README).'),
-      syncStatus,
-      h('div', { class: 'row gap wrap' },
-        h('button', {
-          class: 'btn', type: 'button', 'data-testid': 'sync-now', 'aria-label': 'Sync from Hack Chinese now',
-          onclick: async () => {
-            syncStatus.textContent = 'Checking…';
-            const r = await app.sync(true);
-            if (r.status === 'none') syncStatus.textContent = 'No export in the site yet. The GitHub Action has not run successfully.';
-            else if (r.status === 'error') syncStatus.textContent = `Sync failed: ${r.message}`;
-            else syncStatus.textContent = `${describeSync(r)}${r.status === 'synced' ? ` · +${r.added || 0}${r.removed ? ` −${r.removed}` : ''}` : ''}`;
-          },
-        }, 'Sync now')),
-      toggle(app, 'mirrorHcDeletions', 'Mirror deletions', 'Also remove words that disappear from the Hack Chinese export')),
 
     h('section', { class: 'card' },
       h('h2', {}, 'Backup'),

@@ -29,7 +29,7 @@ const SHELL = [
   './js/audio.js',
   './js/pinyin.js',
   './js/util.js',
-  './js/sync.js',
+  './js/progress.js',
   './js/update.js',
   './js/screens/home.js',
   './js/screens/study.js',
@@ -41,7 +41,7 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
 ];
-const DATA = ['./data/manifest.json', './data/words.json', './data/sentences.json', './data/dict.json'];
+const DATA = ['./data/manifest.json', './data/words.json', './data/sentences.json', './data/dict.json', './data/hsk.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

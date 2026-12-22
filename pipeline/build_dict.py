@@ -2,20 +2,20 @@
 """Build site/data/dict.json: CC-CEDICT readings for words that have no audio entry.
 
 words.json only covers words with a clip. Everything else the app can show (sentence tokens,
-single characters, HSK words without audio, the user's synced Hack Chinese words) still needs
+single characters, HSK words without audio, the user's words with imported progress) still needs
 pinyin and a definition, so this script writes a compact dictionary for exactly that set:
 
     { "<simplified>": { "t": "<traditional>", "p": "<numeric pinyin>", "d": ["gloss", ...] }, ... }
 
 Sources of the word set (each optional): site/data/sentences.json (tokens + characters),
-pipeline/work/audio-cmn/lists/HSK2012_*.txt, site/data/user/hackchinese.csv (+ characters).
-Words already in words.json are left out. Needs only the standard library plus `requests`
-(for the CEDICT download), so the daily sync workflow can run it too.
+pipeline/work/audio-cmn/lists/HSK2012_*.txt, site/data/user/progress.json (+ characters).
+Words already in words.json are left out. pipeline/dict_extra.json adds hand-written entries for
+studied words CC-CEDICT lacks ("w" = display form, e.g. 如果…的话). Needs only the standard
+library plus `requests` (for the CEDICT download).
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import json
 import re
 import sys
@@ -34,7 +34,7 @@ HSK_RAW = "https://raw.githubusercontent.com/hugolpz/audio-cmn/master/lists/HSK2
 
 def hsk_lists(hsk_dir: Path | None) -> list[str]:
     """HSK 1-6 list texts from the audio-cmn checkout if present, else fetched (and cached in
-    pipeline/work/hsk/) so the sync workflow produces the same dictionary as a local build."""
+    pipeline/work/hsk/) so they are only downloaded once."""
     out: list[str] = []
     for n in range(1, 7):
         local = hsk_dir / f"HSK2012_{n}.txt" if hsk_dir else None
@@ -68,17 +68,11 @@ def wanted_words(data_dir: Path, hsk_dir: Path | None) -> set[str]:
     for text in hsk_lists(hsk_dir):
         lines = text.splitlines()[1:]
         words.update(w.strip() for w in lines if w.strip())
-    hc = data_dir / "user" / "hackchinese.csv"
-    if hc.exists():
-        rows = list(csv.reader(hc.read_text(encoding="utf-8-sig").splitlines()))
-        if rows:
-            header = [c.strip().lower() for c in rows[0]]
-            col = header.index("simplified") if "simplified" in header else 0
-            for r in rows[1:]:
-                if len(r) > col and r[col].strip():
-                    w = r[col].strip()
-                    words.add(w)
-                    words.update(w)
+    pp = data_dir / "user" / "progress.json"
+    if pp.exists():
+        for e in json.loads(pp.read_text(encoding="utf-8"))["words"]:
+            words.add(e["s"])
+            words.update(e["s"])
     return {w for w in words if HAN.match(w)}
 
 
@@ -114,6 +108,7 @@ def build(data_dir: Path, work_dir: Path, hsk_dir: Path | None) -> dict:
         n_multi += 1
         entry = out.setdefault(w, {"p": words_p.get(w) or r[0]["p"]})
         entry["r"] = r
+    out.update(json.loads((ROOT / "pipeline" / "dict_extra.json").read_text(encoding="utf-8")))
     print(f"dict: {len(out)} entries ({missing} wanted words not in CEDICT; {n_multi} with several readings)")
     return out
 

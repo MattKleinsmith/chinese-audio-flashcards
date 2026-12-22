@@ -1,12 +1,11 @@
-// screens/home.js — home screen: empty state with import / HSK quick-start, or the three mode
-// tiles (Words / Sentences / Mixed) with due · new counts and small vocab stats. PLAN §5.2.
+// screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
+// tiles (Words / Sentences, and Mixed if enabled) with due · new counts and small vocab stats. PLAN §5.2.
 
-import { h } from '../util.js';
-import { lastSync, describeSync, relTime } from '../sync.js';
+import { h, relTime } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
-  { id: 'words', label: 'Words', zh: '词', hint: 'Single words, one speaker' },
+  { id: 'words', label: 'Words', zh: '词', hint: 'One word at a time' },
   { id: 'sentences', label: 'Sentences', zh: '句', hint: 'Short sentences, many voices' },
   { id: 'mixed', label: 'Mixed', zh: '混', hint: 'Words and sentences' },
 ];
@@ -25,7 +24,7 @@ export function render(root, app) {
       h('div', { class: 'empty-glyph', 'aria-hidden': 'true', lang: 'zh-Hans' }, '听'),
       h('h1', {}, 'Train your ear on words you already know'),
       h('p', { class: 'muted' }, 'Hear a native speaker, then check the characters and pinyin. Even one card is a win.'),
-      h('a', { class: 'btn primary block', href: '#/import', 'data-testid': 'cta-import', 'aria-label': 'Import from Hack Chinese' }, 'Import from Hack Chinese'),
+      h('a', { class: 'btn primary block', href: '#/import', 'data-testid': 'cta-import', 'aria-label': 'Import words' }, 'Import words'),
       h('a', { class: 'btn block', href: '#/import', 'data-testid': 'cta-hsk', 'aria-label': 'Quick start with HSK levels',
         onclick: (e) => { e.preventDefault(); app.importFocus = 'hsk'; app.navigate('#/import'); } }, 'Quick start with HSK levels')));
     return;
@@ -63,8 +62,7 @@ export function render(root, app) {
     }
   })();
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
-  // Sentences are the main thing; Words and Mixed are hidden unless enabled in Settings.
-  const visibleModes = state.settings.showWordModes ? MODES : MODES.filter((m) => m.id === 'sentences');
+  const visibleModes = MODES.filter((m) => m.id !== 'mixed' || state.settings.showMixed);
   for (const m of visibleModes) {
     const c = stats[m.id];
     const empty = c.due + c.new === 0;
@@ -77,6 +75,7 @@ export function render(root, app) {
       h('p', { class: 'counts' },
         h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), ' due · ',
         h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new)), ' new'),
+      c.waiting ? h('p', { class: 'muted small', 'data-testid': `waiting-${m.id}` }, `${c.waiting} new word${c.waiting === 1 ? '' : 's'} once these reviews are done`) : null,
       todayLine(m.id),
       h('button', {
         class: `btn ${empty ? '' : 'primary'} block`, type: 'button', 'data-testid': `start-${m.id}`,
@@ -95,10 +94,6 @@ export function render(root, app) {
     stat(state.vocab.size, 'vocab words', 'stat-vocab'),
     stat(stats.wordsWithAudio, 'with audio', 'stat-audio'),
     stat(stats.sentencesUnlocked, 'sentences unlocked', 'stat-sentences')));
-
-  const syncLine = h('p', { class: 'muted small', 'data-testid': 'home-sync' }, '');
-  lastSync(app).then((rec) => { const t = describeSync(rec); if (t) syncLine.textContent = t; else syncLine.remove(); });
-  screen.append(syncLine);
 
   screen.append(h('div', { class: 'row gap' },
     h('a', { class: 'btn', href: '#/import', 'aria-label': 'Import more words' }, '+ Import words'),

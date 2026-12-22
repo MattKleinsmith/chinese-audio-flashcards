@@ -14,7 +14,7 @@ steps only work on the Pages URL or on localhost.
 ## 1. First run (phone: iOS Safari or Android Chrome)
 
 1. Open the live URL. You should see **听力卡 Listening Cards** and an empty state with two buttons:
-   *Import from Hack Chinese* and *Quick start with HSK levels*.
+   *Import words* and *Quick start with HSK levels*.
 2. The page should not scroll sideways, and every button should be easy to hit with a thumb.
 3. Switch the phone to dark mode. The app should switch to dark colours.
 
@@ -23,11 +23,10 @@ steps only work on the Pages URL or on localhost.
 1. iOS: Share → *Add to Home Screen*. Android: ⋮ → *Install app* / *Add to Home screen*.
 2. Launch it from the home screen icon. It should open full-screen, with no browser bar.
 
-## 3. Import a Hack Chinese export
+## 3. Import a word list
 
-1. In Hack Chinese, open a list → *List Options* (⋮) → *Export*. Save the file to the phone
-   (Files / Downloads).
-2. In the app: *Import from Hack Chinese* → *Choose files…* → pick the export (you can pick
+1. Save a CSV/TSV/TXT word list to the phone (Files / Downloads).
+2. In the app: *Import words* → *Choose files…* → pick the file (you can pick
    several).
 3. Check the preview:
    - The first 20 words show up with sensible Hanzi / Pinyin / Definition columns.
@@ -43,7 +42,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 4. Study words
 
-1. Settings → turn on *Show Words and Mixed modes* (Home shows only Sentences by default). Home → **Words** tile → **Start**.
+1. Home → **Words** tile → **Start**.
 2. The clip should **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
 3. Check the front of the card. It must show **only** a round Play/Pause

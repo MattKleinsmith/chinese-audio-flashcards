@@ -66,13 +66,15 @@ skips them and `exclude.py` removes them from an existing bundle. The first swee
 then medium on the 33 flagged clips) found 6 genuinely mismatched clips out of 2,000.
 
 `build_dict.py` writes `site/data/dict.json`: CC-CEDICT pinyin and glosses for words that have
-no audio entry (sentence tokens and characters, HSK words without a clip, and the synced Hack
-Chinese words), so the app can always show a reading. Heteronyms (重 zhòng / chóng) also get an
-`r` list of every reading, which the word popover orders by the reading used in the sentence. The daily sync workflow re-runs it after
-each export so newly studied words get entries too:
+no audio entry (sentence tokens and characters, HSK words without a clip, and the words
+in `site/data/user/progress.json`), so the app can always show a reading. Heteronyms (重 zhòng / chóng) also get an
+`r` list of every reading, which the word popover orders by the reading used in the sentence. `dict_extra.json` adds
+hand-written entries for studied words CC-CEDICT lacks. After `build.py`, re-run it and `build_hsk.py`
+(HSK levels → `site/data/hsk.json`); both also register their file in the manifest:
 
 ```sh
 pipeline/.venv/bin/python pipeline/build_dict.py
+pipeline/.venv/bin/python pipeline/build_hsk.py
 ```
 
 `build.py` also downloads CC-CEDICT and sparse-clones `hugolpz/audio-cmn` (64k/hsk + lists)

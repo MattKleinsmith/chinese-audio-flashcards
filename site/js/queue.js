@@ -2,8 +2,10 @@
 // Spec: docs/PLAN.md §5.6 (and the "known token" rule of §4.3).
 // Unit-tested in tests/unit/queue.test.mjs.
 //
-// buildQueue(input) → [{ cardId, kind, ref }]
-// queueStats(input) → { words: {due,new}, sentences: {due,new}, mixed: {due,new},
+// buildQueue(input) → [{ cardId, kind, ref, add?, unlocks? }]
+//   add: { s, t?, p? } marks a brand-new word that joins the vocab when it is first graded
+//   unlocks: how many sentences that word makes comprehensible
+// queueStats(input) → { words: {due,new,waiting}, sentences: {due,new}, mixed: {due,new},
 //                       wordsWithAudio, sentencesUnlocked }
 //
 // input = {
@@ -12,7 +14,9 @@
 //   words: Array<word>          words.json
 //   sentences: Array<sentence>  sentences.json
 //   cards: Map<cardId, { cardId, kind, ref, state, suspended?, introducedAt? }>
-//   settings: { newWords, newSentences, threshold, sessionSize, dayStart }
+//   settings: { newWords, newWordLevel, newSentences, threshold, sessionSize, dayStart }
+//   lookup: (s, t) → entry      optional; resolves words that have no audio (text cards)
+//   hskLevels: Map<s, level>    optional; the words that may be introduced as new
 //   suspendedClips: Set<clipKey>   (clip.id, or clip.file for sentence clips)
 //   nowMs, extra (ignore daily new caps, for "Study more"), exclude: Set<cardId>
 // }
@@ -31,7 +35,7 @@ const ALWAYS_KNOWN_SET = new Set(ALWAYS_KNOWN);
 const UNKNOWN_HISTORY_DAYS = 3650; // a vocab word never reviewed scores like "10 years ago"
 
 export const DEFAULT_QUEUE_SETTINGS = {
-  newWords: 15, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4,
+  newWords: 8, newWordLevel: 2, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4,
 };
 
 /** Key used to suspend a clip ("Report bad audio"). */
@@ -99,6 +103,54 @@ export function isSentenceUnlocked(sentence, vocabSet, threshold = 0) {
   return hasVocab && unknown <= threshold;
 }
 
+/**
+ * Choose up to `count` brand-new words to teach, one at a time:
+ *   1. only words that unlock a sentence, i.e. the sole missing word of a locked sentence
+ *      (if nothing is one word away, words from the sentences that are closest);
+ *   2. lowest HSK level first, starting at settings.newWordLevel;
+ *   3. within a level, the word that unlocks the most sentences.
+ * Each pick counts as known for the next one, so a batch can build towards a sentence together.
+ */
+export function pickNewWords({ sentences, vocabSet, hskLevels, minLevel = 1, threshold = 0, count, eligible = () => true }) {
+  const locked = [];
+  for (const s of sentences) {
+    const unknown = new Set(sentenceTokens(s).filter((tok) => !isKnownToken(tok, vocabSet)));
+    if (unknown.size > threshold) locked.push(unknown);
+  }
+  const ok = new Map();
+  const usable = (tok) => {
+    if (!ok.has(tok)) ok.set(tok, (hskLevels.get(tok) || 0) >= Math.max(1, minLevel) && eligible(tok));
+    return ok.get(tok);
+  };
+  const picks = [];
+  while (picks.length < count) {
+    const best = new Map(); // word → { away, n }: n sentences that are `away` words from unlocking
+    for (const unknown of locked) {
+      const away = unknown.size - threshold;
+      if (away < 1) continue;
+      for (const tok of unknown) {
+        if (!usable(tok)) continue;
+        const b = best.get(tok);
+        if (!b || away < b.away) best.set(tok, { away, n: 1 });
+        else if (away === b.away) b.n++;
+      }
+    }
+    const rank = ([s, b]) => [b.away, hskLevels.get(s), -b.n];
+    let top = null;
+    for (const e of best) {
+      if (!top) { top = e; continue; }
+      const a = rank(e); const b = rank(top);
+      const i = a.findIndex((x, k) => x !== b[k]);
+      if (i >= 0 ? a[i] < b[i] : e[0] < top[0]) top = e;
+    }
+    if (!top) break;
+    const [s, { away, n }] = top;
+    picks.push({ s, unlocks: away === 1 ? n : 0 });
+    for (const unknown of locked) unknown.delete(s);
+  }
+  return picks;
+}
+
 /** Interleave two lists roughly 1:1 (a first), appending the remainder of the longer one. */
 export function interleave(a, b) {
   const out = [];
@@ -125,14 +177,18 @@ function analyse(input) {
   const usable = (card) => !card || !card.suspended;
   const isNew = (card) => !card || !card.state || card.state.status === 'new';
   const dueOf = (card) => card.state.due;
+  const resolve = (s, t) => lookupWord(words, s, t) || (input.lookup ? input.lookup(s, t) : undefined);
+  const playable = (w) => !(w.clips || []).length || w.clips.some((c) => !suspendedClips.has(clipKey(c)));
 
-  // 1. Candidate word cards: vocab words present in words.json with ≥ 1 non-suspended clip.
+  // 1. Candidate word cards: vocab words with a usable clip, or with no recording at all (those
+  //    are studied as text). Words marked known elsewhere are never scheduled.
   const wordCands = [];
   const seenWords = new Set();
   vocabList.forEach((v, order) => {
-    const w = lookupWord(words, v.s, v.t);
+    if (v.known) return;
+    const w = resolve(v.s, v.t);
     if (!w || seenWords.has(w.id)) return;
-    if (!(w.clips || []).some((c) => !suspendedClips.has(clipKey(c)))) return;
+    if (!playable(w)) return;
     seenWords.add(w.id);
     wordCands.push({ cardId: `word:${w.id}`, kind: 'word', ref: w.id, word: w, order, addedAt: v.addedAt || 0 });
   });
@@ -191,15 +247,36 @@ function analyse(input) {
   const capW = input.extra ? size : Math.max(0, settings.newWords - newToday.word);
   const capS = input.extra ? size : Math.max(0, settings.newSentences - newToday.sentence);
 
-  return { settings, W, S, capW, capS, size, wordCands, sentCands };
+  // 4. New words wait until every due word has been reviewed. Words already in the vocab but never
+  //    studied come first, then new HSK words chosen by pickNewWords.
+  let newW = W.fresh.slice(0, capW);
+  if (newW.length < capW && input.hskLevels) {
+    const picks = pickNewWords({
+      sentences: sentences.filter((s) => s && s.clip && !suspendedClips.has(clipKey(s.clip))),
+      vocabSet, hskLevels: input.hskLevels, minLevel: settings.newWordLevel, threshold: settings.threshold, count: capW - newW.length,
+      eligible: (s) => {
+        const w = resolve(s);
+        if (!w || !playable(w) || exclude.has(`word:${w.id}`)) return false;
+        const card = cards.get(`word:${w.id}`);
+        return usable(card) && isNew(card);
+      },
+    });
+    newW = newW.concat(picks.map(({ s, unlocks }) => {
+      const w = resolve(s);
+      return { cardId: `word:${w.id}`, kind: 'word', ref: w.id, unlocks, add: { s, ...(w.t && w.t !== s ? { t: w.t } : {}), ...(w.p ? { p: w.p } : {}) } };
+    }));
+  }
+  const waiting = W.due.length ? newW.length : 0;
+  if (waiting) newW = [];
+
+  return { W, S, newW, waiting, capS, size, wordCands, sentCands };
 }
 
-const strip = (c) => ({ cardId: c.cardId, kind: c.kind, ref: c.ref });
+const strip = (c) => ({ cardId: c.cardId, kind: c.kind, ref: c.ref, ...(c.add ? { add: c.add, unlocks: c.unlocks } : {}) });
 
 /** Build the ordered queue for one session (see module header for input). */
 export function buildQueue(input) {
-  const { W, S, capW, capS, size } = analyse(input);
-  const newW = W.fresh.slice(0, capW);
+  const { W, S, newW, capS, size } = analyse(input);
   const newS = S.fresh.slice(0, capS);
   let q;
   switch (input.mode) {
@@ -213,14 +290,14 @@ export function buildQueue(input) {
 
 /** Counts for the home screen tiles and stats. */
 export function queueStats(input) {
-  const { W, S, capW, capS, wordCands, sentCands } = analyse(input);
-  const words = { due: W.due.length, new: Math.min(capW, W.fresh.length) };
+  const { W, S, newW, waiting, capS, wordCands, sentCands } = analyse(input);
+  const words = { due: W.due.length, new: newW.length, waiting };
   const sentences = { due: S.due.length, new: Math.min(capS, S.fresh.length) };
   return {
     words,
     sentences,
     mixed: { due: words.due + sentences.due, new: words.new + sentences.new },
-    wordsWithAudio: wordCands.length,
+    wordsWithAudio: wordCands.filter((c) => (c.word.clips || []).length).length,
     sentencesUnlocked: sentCands.length,
   };
 }

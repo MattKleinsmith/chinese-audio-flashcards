@@ -6,7 +6,7 @@
 //   1. Storage      — where the app runs (home-screen app or browser tab), IndexedDB mode,
 //                     persisted-storage grant, bytes used / quota, cached audio clips
 //   2. What's inside — vocab by source, cards by status, review log size, first/last review,
-//                     Hack Chinese sync record, app build, data bundle date
+//                     progress import record, app build, data bundle date
 //   3. Activity      — reviews per day for the last 14 days, and the last 40 reviews in full
 
 import { h, clear, plural } from '../util.js';
@@ -91,9 +91,9 @@ export function render(root, app) {
     for (const c of cards) byStatus[c.state?.status || 'new'] = (byStatus[c.state?.status || 'new'] || 0) + 1;
     const reviews = (await db.getAll('reviews').catch(() => [])) || [];
     const sum = summariseReviews(reviews, { dayStart: state.settings.dayStart });
-    const hc = await getMeta(db, 'hcSync').catch(() => null);
+    const imported = await getMeta(db, 'progressImported').catch(() => null);
     const dbCounts = { vocab: await db.count('vocab').catch(() => -1), cards: await db.count('cards').catch(() => -1), reviews: await db.count('reviews').catch(() => -1) };
-    const srcLabel = { import: 'imported files', hackchinese: 'Hack Chinese sync', hsk: 'HSK quick start' };
+    const srcLabel = { import: 'imported files', hackchinese: 'from Hack Chinese', hsk: 'HSK quick start', new: 'learned here' };
     inside.append(
       row('Vocab words', `${vocab.length}` + (Object.keys(bySource).length ? ` (${Object.entries(bySource).map(([k, n]) => `${n} ${srcLabel[k] || k}`).join(', ')})` : ''), 'ls-vocab'),
       row('Cards seen', `${cards.length} (${byStatus.new} new · ${byStatus.learning} learning · ${byStatus.review} review)`, 'ls-cards'),
@@ -101,7 +101,7 @@ export function render(root, app) {
       row('First review', fmtTime(sum.first), 'ls-first'),
       row('Last review', fmtTime(sum.last), 'ls-last'),
       row('Rows in database', `vocab ${dbCounts.vocab} · cards ${dbCounts.cards} · reviews ${dbCounts.reviews}`, 'ls-rows'),
-      row('Hack Chinese sync', hc && hc.syncedAt ? `${hc.total || 0} words · export ${fmtTime(Date.parse(hc.syncedAt))} · checked ${fmtTime(hc.checkedAt)}` : 'none yet', 'ls-hc'),
+      row('Hack Chinese progress', imported ? `${imported.cards} words carried over · ${fmtTime(imported.at)}` : 'none', 'ls-hc'),
       row('Audio bundle', `${data.words.length} words · ${data.sentences.length} sentences · built ${data.manifest.builtAt || '?'}`, 'ls-bundle'),
       row('App build', app.buildSha || 'dev', 'ls-build'),
       row('Site version', (() => { const v = app.siteVersion?.(); return v ? (v.modified ? new Date(v.modified).toLocaleString() : v.etag) : 'unknown'; })(), 'ls-site'));
@@ -114,7 +114,7 @@ export function render(root, app) {
     activity.append(h('h3', {}, 'Last 14 days'), table);
     const label = (cardId) => {
       const [kind, id] = cardId.split(/:(.*)/);
-      if (kind === 'word') return data.wordsById.get(id)?.s || id;
+      if (kind === 'word') return data.wordById(id)?.s || id;
       if (kind === 'sentence') return data.sentencesById.get(id)?.text || id;
       return cardId;
     };

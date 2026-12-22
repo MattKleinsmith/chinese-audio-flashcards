@@ -118,6 +118,19 @@ export function formatDuration(ms) {
   return `${m} min ${s % 60} s`;
 }
 
+/** "3 h ago" style label for a timestamp. */
+export function relTime(ts) {
+  if (!ts || Number.isNaN(ts)) return 'never';
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const hh = Math.round(m / 60);
+  return hh < 48 ? `${hh} h ago` : `${Math.round(hh / 24)} d ago`;
+}
+
+/** Badge text for an HSK level; the syllabus lists levels 7–9 jointly (stored as 7). */
+export const hskLabel = (n) => `HSK ${n >= 7 ? '7–9' : n}`;
+
 /** Plural helper: plural(3, 'word') → "3 words". */
 export function plural(n, word, pluralWord = word + 's') {
   return `${n} ${n === 1 ? word : pluralWord}`;

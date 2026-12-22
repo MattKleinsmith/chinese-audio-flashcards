@@ -44,6 +44,8 @@ export class AppState {
       words: this.data.words,
       sentences: this.data.sentences,
       cards: this.cards,
+      lookup: (s, t) => this.data.lookup(s, t),
+      hskLevels: this.data.hskLevels,
       settings: this.settings,
       suspendedClips: this.suspendedClips,
       nowMs: Date.now(),
@@ -57,13 +59,14 @@ export class AppState {
   /** words.json entry for a vocab word, if any. */
   wordFor(s) { const v = this.vocab.get(s); return this.data.lookup(s, v && v.t); }
 
-  /** SRS status label for a vocab word: none | new | learning | review | suspended. */
+  /** SRS status label for a vocab word: none | known | new | learning | review | suspended. */
   wordStatus(s) {
+    if (this.vocab.get(s)?.known) return 'known';
     const w = this.wordFor(s);
-    if (!w || !(w.clips || []).length) return 'none'; // dictionary-only words have no cards
+    if (!w) return 'none';
     const card = this.cards.get(`word:${w.id}`);
     if (card && card.suspended) return 'suspended';
-    if (!(w.clips || []).some((c) => !this.suspendedClips.has(c.id || c.file))) return 'suspended';
+    if (w.clips.length && !w.clips.some((c) => !this.suspendedClips.has(c.id || c.file))) return 'suspended';
     return card ? card.state.status : 'new';
   }
 

@@ -5,7 +5,7 @@
 
 import { openDB, getMeta, setMeta } from './db.js';
 import { loadData, DATA_DIR } from './data.js';
-import { syncFromBundle } from './sync.js';
+import { importProgress } from './progress.js';
 import { installUpdater } from './update.js';
 import { createAppState } from './state.js';
 import { AudioPlayer, normaliseRate } from './audio.js';
@@ -107,20 +107,11 @@ async function boot() {
   await setMeta(db, 'dataBuiltAt', builtAt);
   await setMeta(db, 'lastOpen', Date.now());
 
+  const carried = await importProgress(app, DATA_DIR);
+  if (carried) setTimeout(() => toast(`${carried} words carried over from Hack Chinese`), 300);
+
   window.addEventListener('hashchange', route);
   route();
-
-  // Automatic Hack Chinese sync: on open and whenever the app returns to the foreground.
-  const runSync = async (force = false) => {
-    const r = await syncFromBundle(app, { force, dataDir: DATA_DIR });
-    if (r.status === 'synced' && (r.added || r.removed)) {
-      toast(`Hack Chinese: ${r.added ? `+${r.added} new word${r.added === 1 ? '' : 's'}` : ''}${r.added && r.removed ? ', ' : ''}${r.removed ? `−${r.removed} removed` : ''}`);
-      if ((location.hash || '#/') === '#/' || location.hash.startsWith('#/vocab')) route();
-    }
-    return r;
-  };
-  app.sync = runSync;
-  runSync();
 
   // Keep home-screen installs fresh (see update.js): re-check the site version on foreground.
   installUpdater(app, { toast });
@@ -128,7 +119,6 @@ async function boot() {
   // Ask the browser not to evict our IndexedDB/cache under storage pressure (best effort; iOS
   // grants it for installed home-screen apps, Chrome/Firefox for engaged or installed sites).
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* ignore */ }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') runSync(); });
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch((err) => console.warn('service worker registration failed', err));

@@ -4,6 +4,10 @@ Status: authoritative spec for v1. Written for an implementer who has not read t
 conversation that produced it. Every "MUST" is a hard requirement; "SHOULD" is a strong
 default; "MAY" is optional.
 
+> **Superseded since v1:** the Hack Chinese connection is removed, HSK levels come from
+> `site/data/hsk.json` (November 2025 syllabus), and Words mode has its own rules for new words.
+> See "Words mode" in the README.
+
 ---
 
 ## 0. The problem being solved

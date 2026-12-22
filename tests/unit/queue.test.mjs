@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildQueue, queueStats, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, interleave, lookupWord,
+  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, interleave, lookupWord,
 } from '../../site/js/queue.js';
 import { newCardState, MINUTE, DAY } from '../../site/js/scheduler.js';
 
@@ -94,7 +94,7 @@ test('ALWAYS_KNOWN tokens count as known but do not unlock alone (imported-word 
   assert.equal(stats.sentencesUnlocked, 1); // s3 我的朋友
 });
 
-test('due cards come first, sorted by due, then new cards', () => {
+test('due word cards are sorted by due date and hold back new words until they are done', () => {
   const vocab = vocabOf('学习', '朋友', '老师', '我');
   const cards = new Map([
     reviewCard(`word:${wid('老师')}`, 'word', wid('老师'), NOW + 5 * MINUTE),
@@ -102,9 +102,11 @@ test('due cards come first, sorted by due, then new cards', () => {
     reviewCard(`word:${wid('学习')}`, 'word', wid('学习'), NOW + 3 * DAY), // not due today
   ]);
   const q = buildQueue(base({ vocab, cards }));
-  assert.deepEqual(q.map((c) => c.ref), [wid('我'), wid('老师'), wid('朋友')]);
-  const stats = queueStats(base({ vocab, cards }));
-  assert.deepEqual(stats.words, { due: 2, new: 1 });
+  assert.deepEqual(q.map((c) => c.ref), [wid('我'), wid('老师')]);
+  assert.deepEqual(queueStats(base({ vocab, cards })).words, { due: 2, new: 0, waiting: 1 });
+  assert.equal(buildQueue(base({ vocab, cards, extra: true })).length, 2, '"extra" does not get around the reviews');
+  for (const c of cards.values()) c.state.due = NOW + 3 * DAY;
+  assert.deepEqual(queueStats(base({ vocab, cards })).words, { due: 0, new: 1, waiting: 0 });
 });
 
 test('per-day new caps count cards introduced today; extra ignores the cap', () => {
@@ -149,4 +151,47 @@ test('new sentences prefer least recently reviewed vocab words', () => {
   for (const c of cards.values()) c.state.lastReview = NOW;
   const q = buildQueue(base({ mode: 'sentences', vocab, cards }));
   assert.deepEqual(q.map((c) => c.ref), ['s3', 's2']);
+});
+
+// ---- New words ---------------------------------------------------------------------------------
+
+const LEVELS = new Map([['学生', 1], ['图书馆', 2], ['飞机', 2], ['经济', 4], ['火车', 2]]);
+const LOCKED = [
+  sent('a', ['我', '是', '学生']),
+  sent('b', ['我', '喜欢', '图书馆']),
+  sent('c', ['我', '喜欢', '飞机']), sent('c2', ['飞机', '很', '好']),
+  sent('d', ['我', '学习', '经济']),
+  sent('e', ['我', '喜欢', '火车', '电影']), // two words away, and 电影 is not an HSK word here
+];
+const pick = (over = {}) => pickNewWords({ sentences: LOCKED, vocabSet: new Set(['喜欢', '学习', '好']), hskLevels: LEVELS, minLevel: 2, count: 10, ...over });
+
+test('new words: must unlock a sentence, lowest level first, then most sentences', () => {
+  assert.deepEqual(pick({ count: 3 }), [{ s: '飞机', unlocks: 2 }, { s: '图书馆', unlocks: 1 }, { s: '经济', unlocks: 1 }]);
+  assert.equal(pick({ count: 1, minLevel: 1 })[0].s, '学生');
+});
+
+test('new words: only when nothing is one word away does it look further', () => {
+  assert.deepEqual(pick().at(-1), { s: '火车', unlocks: 0 });
+  assert.deepEqual(pick({ eligible: (s) => s === '经济' }).map((x) => x.s), ['经济']);
+});
+
+test('new words enter the queue with the daily cap, carry vocab data, and wait for due words', () => {
+  const lookup = (s) => (LEVELS.has(s) ? { id: wid(s), s, t: s, p: 'x1', d: [], clips: [] } : undefined);
+  const vocab = vocabOf('喜欢', '学习', '好');
+  const cards = new Map(['喜欢', '学习'].map((s) => reviewCard(`word:${wid(s)}`, 'word', wid(s), NOW + 9 * DAY)));
+  const input = base({ sentences: LOCKED, vocab, cards, lookup, hskLevels: LEVELS, settings: { ...base().settings, newWords: 2, newWordLevel: 2 } });
+  assert.deepEqual(buildQueue(input), [
+    { cardId: `word:${wid('飞机')}`, kind: 'word', ref: wid('飞机'), add: { s: '飞机', p: 'x1' }, unlocks: 2 },
+    { cardId: `word:${wid('图书馆')}`, kind: 'word', ref: wid('图书馆'), add: { s: '图书馆', t: '圖書館' }, unlocks: 1 },
+  ]);
+  cards.get(`word:${wid('学习')}`).state.due = NOW - DAY;
+  assert.deepEqual(buildQueue(input).map((c) => c.ref), [wid('学习')]);
+  assert.deepEqual(queueStats(input).words, { due: 1, new: 0, waiting: 2 });
+});
+
+test('words without a recording are studied too; words marked known never are', () => {
+  const lookup = (s) => (s === '冰茶' ? { id: wid(s), s, t: s, p: 'bing1 cha2', d: [], clips: [] } : undefined);
+  const vocab = vocabOf('冰茶', '朋友');
+  vocab.get('朋友').known = true;
+  assert.deepEqual(buildQueue(base({ vocab, lookup })).map((c) => c.ref), [wid('冰茶')]);
 });

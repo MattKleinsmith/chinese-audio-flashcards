@@ -51,7 +51,10 @@ async function toastText(page, previous = null) {
 
 async function main() {
   const words = JSON.parse(readFileSync(join(DATA_DIR, 'words.json'), 'utf8'));
-  const { server, url } = await startServer({ port: 0, dataDir: DATA_DIR, quiet: true, userData: false }); // steps 11–12 mock the export themselves
+  const hskFile = join(DATA_DIR, 'hsk.json'); // replaces the levels in words.json when present
+  const hsk = existsSync(hskFile) ? JSON.parse(readFileSync(hskFile, 'utf8')).levels : null;
+  const inHsk12 = (w) => (hsk ? hsk[1].includes(w.s) || hsk[2].includes(w.s) : w.hsk === 1 || w.hsk === 2);
+  const { server, url } = await startServer({ port: 0, dataDir: DATA_DIR, quiet: true, userData: false }); // step 11 mocks the progress file itself
   console.log(`e2e: serving ${url} with data from ${DATA_DIR} (${words.length} words)`);
   const browser = await launch();
   const errors = [];
@@ -97,16 +100,16 @@ async function main() {
     ok(`toast: "${t2.trim()}"`);
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-sentences]');
-    assert.equal(await page.locator('[data-testid=tile-words], [data-testid=tile-mixed]').count(), 0, 'Words/Mixed hidden by default');
+    assert.equal(await page.locator('[data-testid=tile-mixed]').count(), 0, 'Mixed hidden by default');
     await page.goto(url + '#/settings');
-    await page.check('[data-testid=set-showWordModes]');
+    await page.check('[data-testid=set-showMixed]');
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-words]');
     assert.equal(await page.locator('[data-testid=tile-mixed]').count(), 1, 'Mixed tile shown once enabled');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));
     assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);
-    ok(`only Sentences by default; after enabling in Settings, Words tile: ${due} due · ${fresh} new`);
+    ok(`Words and Sentences by default, Mixed after enabling it; Words tile: ${due} due · ${fresh} new`);
 
     step('4. Study a word card');
     await page.click('[data-testid=start-words]');
@@ -330,7 +333,7 @@ async function main() {
     assert.match(download.suggestedFilename(), /^clf-backup-\d{8}\.json$/);
     const backupPath = await download.path();
     const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
-    const expected = new Set([...words.filter((w) => w.hsk === 1 || w.hsk === 2).map((w) => w.s), '学习', '朋友', '图书馆', '高速公路']).size; // 高速公路 was imported in step 6b
+    const expected = new Set([...words.filter(inHsk12).map((w) => w.s), '学习', '朋友', '图书馆', '高速公路']).size; // 高速公路 was imported in step 6b
     assert.equal(backup.vocab.length, expected, `vocab length ${backup.vocab.length} = HSK1+2 ∪ imports (${expected})`);
     assert.ok(backup.vocab.length >= Math.min(150, expected));
     assert.ok(backup.reviews.length >= 2 && backup.cards.length >= 2);
@@ -376,39 +379,60 @@ async function main() {
     ok('blocked autoplay leaves a plain Play button with no hint text');
     await ctx2.close();
 
-    step('11. Automatic Hack Chinese sync from data/user/*');
+    step('11. Carried-over progress: reviews first, text cards, then new words');
     const ctx3 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-    let sha = 'a'.repeat(64);
-    let csv = '\ufeffsimplified,pinyin,definition\r\n学习,xué xí,to study\r\n朋友,péng you,friend\r\n"图书馆","tú shū guǎn","library"\r\n';
-    await ctx3.route('**/data/user/sync.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ source: 'hackchinese', syncedAt: new Date().toISOString(), rows: 4, sha256: sha }) }));
-    await ctx3.route('**/data/user/hackchinese.csv*', (r) => r.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: csv }));
+    const day = 86400e3;
+    const progress = { exportedAt: new Date().toISOString(), words: [
+      { s: '学习', t: '學習', interval: 10, due: Date.now() - 2 * day },
+      { s: '高速公路', interval: 5, due: Date.now() - day }, // no recording
+      { s: '朋友', interval: 50, due: Date.now() + 20 * day },
+      { s: '喜欢', known: 1 },
+    ] };
+    await ctx3.route('**/data/user/progress.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(progress) }));
     const p3 = await ctx3.newPage();
     p3.on('pageerror', (e) => errors.push(e.message));
     await p3.goto(url + '#/');
-    const t3 = await toastText(p3);
-    assert.match(t3, /Hack Chinese: \+3 new words/);
-    await p3.waitForFunction(() => document.querySelector('[data-testid=stat-vocab]')?.textContent.trim() === '3');
-    const dbg3 = await p3.evaluate(() => window.__clf.debug());
-    assert.equal(dbg3.vocab, 3);
-    assert.match(await p3.textContent('[data-testid=home-sync]'), /Hack Chinese: 3 words · export just now/);
-    ok('3 words auto-imported from the mocked export; home shows sync status');
-    // Same export again (same sha) → no re-import; a changed export with one word gone and one
-    // added → +1 by default (no deletions) and −1 once "mirror deletions" is on.
-    await p3.goto(url + '#/settings');
-    await p3.click('[data-testid=sync-now]');
-    await p3.waitForFunction(() => /checked just now/.test(document.querySelector('[data-testid=sync-status]')?.textContent || ''));
-    assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, 3);
-    sha = 'b'.repeat(64);
-    csv = 'simplified\n学习\n朋友\n老师\n';
-    await p3.click('[data-testid=sync-now]');
-    await p3.waitForFunction(() => /\+1/.test(document.querySelector('[data-testid=sync-status]')?.textContent || ''));
-    assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, 4);
-    await p3.check('[data-testid=set-mirrorHcDeletions]');
-    sha = 'c'.repeat(64);
-    await p3.click('[data-testid=sync-now]');
-    await p3.waitForFunction(() => /−1/.test(document.querySelector('[data-testid=sync-status]')?.textContent || ''));
-    assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, 3);
-    ok('unchanged export is a no-op; changed export adds; mirror deletions removes');
+    assert.match(await toastText(p3), /3 words carried over from Hack Chinese/);
+    assert.equal((await p3.textContent('[data-testid=due-words]')).trim(), '2');
+    assert.equal((await p3.textContent('[data-testid=new-words]')).trim(), '0', 'no new words while reviews are due');
+    ok('2 due, 0 new; 1 not yet due, 1 known');
+    const canIntroduce = !!hsk;
+    if (canIntroduce) assert.match(await p3.textContent('[data-testid=waiting-words]'), /8 new words once these reviews are done/);
+    await p3.click('[data-testid=start-words]');
+    const answer = async (g) => {
+      const n = await p3.textContent('[data-testid=session-count]');
+      await p3.click('[data-testid=reveal]');
+      await p3.click(`[data-testid=grade-${g}]`);
+      await p3.waitForFunction((prev) => document.querySelector('[data-testid=session-count]').textContent !== prev, n);
+    };
+    await p3.waitForSelector('[data-testid=replay]');
+    await answer('good');
+    assert.equal((await p3.textContent('[data-testid=text-front]')).trim(), '高速公路');
+    assert.equal(await p3.locator('[data-testid=replay]').count(), 0, 'no audio controls without a recording');
+    ok('a word without a recording is shown as text');
+    await answer('good');
+    await p3.waitForSelector('[data-testid=summary]');
+    if (canIntroduce) {
+      assert.equal(await p3.textContent('[data-testid=study-more]'), 'Study more');
+      await p3.click('[data-testid=study-more]');
+      await p3.waitForSelector('[data-testid=new-word]');
+      assert.match(await p3.textContent('[data-testid=session-count]'), /^0\/8$/, 'the daily limit of 8 applies');
+      const before = (await p3.evaluate(() => window.__clf.debug())).vocab;
+      await answer('easy');
+      assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, before + 1, 'a studied new word joins the vocab');
+      await p3.click('[data-testid=undo]');
+      await p3.waitForSelector('[data-testid=answer-hanzi]');
+      assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, before, 'undo takes it out again');
+      await p3.click('[data-testid=grade-easy]');
+      await p3.goto(url + '#/');
+      await p3.waitForSelector('[data-testid=tile-words]');
+      assert.equal((await p3.textContent('[data-testid=new-words]')).trim(), '7');
+      ok('then 8 new words; grading one adds it to the vocab, undo removes it');
+    }
+    await p3.reload();
+    await p3.waitForSelector('[data-testid=tile-words]');
+    assert.equal((await p3.textContent('[data-testid=due-words]')).trim(), '0', 'the import runs once and does not reset progress');
+    ok('reopening does not import again');
     await ctx3.close();
 
     step('11b. Update detection: changed ETag on foreground → reload offered / performed');
@@ -432,16 +456,16 @@ async function main() {
     ok('changed site version → Reload offered mid-session (no forced reload)');
     await ctx5.close();
 
-    step('12. No export in the site → silent');
+    step('12. No progress file in the site → silent');
     const ctx4 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx4.route('**/data/user/*', (r) => r.fulfill({ status: 404, body: 'not found' }));
     const p4 = await ctx4.newPage();
     p4.on('pageerror', (e) => errors.push(e.message));
     await p4.goto(url + '#/');
-    await p4.waitForSelector('text=Import from Hack Chinese');
+    await p4.waitForSelector('[data-testid=empty-state]');
     await p4.waitForTimeout(500);
-    assert.equal(await p4.locator('[data-testid=home-sync]').count(), 0, 'no sync line without an export');
-    ok('no export file → nothing shown, no errors');
+    assert.equal(await p4.isVisible('#toast'), false, 'nothing announced');
+    ok('no progress file → nothing shown, no errors');
     await ctx4.close();
 
     assert.deepEqual(errors, [], 'no uncaught page errors');

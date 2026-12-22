@@ -42,7 +42,7 @@ async function handle(req, res, root, dataDir, userData = true) {
   let urlPath;
   try { urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   let file;
-  // --no-user-data: pretend the synced Hack Chinese export is absent (tests start from empty).
+  // --no-user-data: pretend the personal progress file is absent (tests start from empty).
   if (!userData && urlPath.startsWith('/data/user/')) { res.writeHead(404).end('not found'); return; }
   if (urlPath === '/data' || urlPath.startsWith('/data/')) file = safeJoin(dataDir, urlPath.slice('/data'.length) || '/');
   else file = safeJoin(root, urlPath);

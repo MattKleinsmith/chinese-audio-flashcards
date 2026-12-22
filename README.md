@@ -2,7 +2,7 @@
 
 Listening flashcards for Chinese. The **front** of each card is a clip of a **native speaker**
 (no TTS). The **back** shows the characters, pinyin and definition. The clips are single words
-or short sentences, built from the vocabulary you already know from Hack Chinese, so you can do
+or short sentences built from the vocabulary you already know, so you can do
 a few reps while waiting in line.
 
 **Live app:** https://mattkleinsmith.github.io/chinese-audio-flashcards/
@@ -15,12 +15,11 @@ a few reps while waiting in line.
 
 ## Using it
 
-1. **Import your vocab**: in Hack Chinese open a list → *List Options* (⋮) → *Export*, then in
-   the app go to *Import* → *Choose files…*. Any CSV/TSV/TXT works: columns are detected
+1. **Import your vocab**: in the app go to *Import* → *Choose files…*. Any CSV/TSV/TXT works: columns are detected
    automatically, and you can fix the mapping in the preview. Imports add up across files,
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
-2. **Study**: tap *Start* on Sentences (Words and Mixed modes can be enabled in Settings). The clip plays automatically. The big
+2. **Study**: tap *Start* on Words or Sentences (Mixed can be enabled in Settings). The clip plays automatically. The big
    button pauses and resumes; the row under it restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. Keyboard: space
@@ -36,68 +35,27 @@ a few reps while waiting in line.
 On a phone, use *Add to Home Screen* so it runs full-screen. The full manual test script is in
 [docs/TESTING.md](docs/TESTING.md).
 
-## Automatic sync from Hack Chinese
+## Words mode
 
-Hack Chinese has no read API, but it has a CSV export of every word you have studied at
-`https://www.hackchinese.com/all-studied-words.csv` (Settings → *Export All Learned Words*).
-`sync/hackchinese_sync.py` signs in with your credentials, downloads it, and writes
-`site/data/user/hackchinese.csv` plus `site/data/user/sync.json`. The app fetches those on every
-open (and when it returns to the foreground) and imports any new words with the same parser as a
-manual import, so the phone never needs the import screen. Words are only added; turn on
-*Mirror deletions* in Settings to also remove words that leave the export.
+One word at a time, with spaced repetition. The front plays the word; words that have no recording
+show their characters instead.
 
-To run it daily, add the workflow below as `.github/workflows/hackchinese-sync.yml` and add two
-repository secrets, `HACKCHINESE_EMAIL` and `HACKCHINESE_PASSWORD` (Settings → Secrets and variables → Actions).
-It runs at 03:17 UTC and on demand from the Actions tab. Note that the word list is committed to
-this repository, so in a public repo your vocabulary list is public.
+- **Reviews come first.** No new word is shown while any word is due.
+- **New words per day** is set in Settings (default 8) and applies once the reviews are done.
+- **Which new words:** only words that unlock a sentence, meaning the one word missing from a sentence
+  you otherwise know. Among those, the lowest HSK level goes first, starting at *New words start at*
+  (default HSK 2), then the word that unlocks the most sentences. When no word unlocks a sentence by
+  itself, the app picks from the sentences that are closest to unlocking. A new word joins your vocab
+  when you first grade it.
+- **HSK levels** follow the current HSK 3.0 syllabus (November 2025; first exams 13 December 2026).
+  They live in `site/data/hsk.json`, built by `pipeline/build_hsk.py`.
 
-```yaml
-name: Sync vocab from Hack Chinese
-on:
-  schedule:
-    - cron: '17 3 * * *'
-  workflow_dispatch:
-permissions: { contents: write, actions: write }
-concurrency: { group: hackchinese-sync, cancel-in-progress: false }
-jobs:
-  sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install requests
-      - name: Download the export
-        env:
-          HACKCHINESE_EMAIL: ${{ secrets.HACKCHINESE_EMAIL }}
-          HACKCHINESE_PASSWORD: ${{ secrets.HACKCHINESE_PASSWORD }}
-        run: python sync/hackchinese_sync.py --out-dir site/data/user
-      - name: Commit if the word list changed
-        id: commit
-        run: |
-          git config user.name "hackchinese-sync[bot]"
-          git config user.email "hackchinese-sync@users.noreply.github.com"
-          git add site/data/user/hackchinese.csv
-          if git diff --cached --quiet; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git add site/data/user/sync.json
-            git commit -m "Sync vocab from Hack Chinese"
-            git push
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-      # Commits made with GITHUB_TOKEN do not trigger other workflows, so kick the Pages deploy.
-      # Harmless when Pages is set to "Deploy from a branch", which rebuilds on its own.
-      - name: Redeploy the site
-        if: steps.commit.outputs.changed == 'true'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh workflow run pages.yml --ref "${GITHUB_REF_NAME}" || true
-```
+### Progress carried over from Hack Chinese
 
-Offline alternative (no credentials stored anywhere): export the CSV yourself and run
-`python sync/hackchinese_sync.py --csv ~/Downloads/all-studied-words.csv`, then commit
-`site/data/user/`. Or just commit the export as `site/data/user/hackchinese.csv` and a
-`sync.json` next to it; the app only needs those two files.
+The daily Hack Chinese sync is gone. Its final state is `site/data/user/progress.json`: each word's
+interval and due date, reconstructed from the history of the daily exports. The app imports it once
+per device. Words that never changed while the sync ran have an estimated due date, because the
+export did not include review dates. The file is committed, so in a public repo the list is public.
 
 ## GitHub Pages
 
@@ -153,6 +111,7 @@ the data contract in [docs/PLAN.md §4](docs/PLAN.md). Clip URLs are `manifest.b
 |---|---|---|
 | [audio-cmn](https://github.com/hugolpz/audio-cmn): recordings by **Yue Tan** for the Shtooka project | word clips | CC BY-SA 4.0 |
 | [AISHELL-3](https://www.openslr.org/93/) (OpenSLR SLR93), Beijing Shell Shell Technology Co., Ltd. | sentence clips (218 native speakers) | Apache-2.0 |
+| [HSK Vocabulary Dataset](https://chinese-typing-practice.com/data/) (chinese-typing-practice.com), checked against [krmanik/HSK-3.0](https://github.com/krmanik/HSK-3.0) | HSK 3.0 word levels | CC BY 4.0 |
 | [CC-CEDICT](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) | definitions, traditional forms, pinyin | CC BY-SA 4.0 |
 
 The clips have been trimmed and re-encoded to MP3. These attributions also appear in the app
