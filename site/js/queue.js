@@ -6,7 +6,7 @@
 //   add: { s, t?, p? } marks a brand-new word that joins the vocab when it is first graded
 //   unlocks: how many sentences that word makes comprehensible
 // queueStats(input) → { words: {due,new,waiting}, listen: {due,new,waiting,passed,total},
-//                       sentences: {due,new}, sentencesUnlocked }
+//                       sentences: {due,new}, wordsRead, wordsNoAudio, sentencesUnlocked, sentencesTotal }
 //
 // Three independent modes:
 //   words      see a word     cards `word:<id>`      every vocab word, plus new words to learn
@@ -162,22 +162,17 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, minLevel = 1, thr
 /** Finished its learning steps at least once (a later lapse does not undo that). */
 export const passed = (card) => !!card && !!card.state && (card.state.status === 'review' || card.state.lapseIvl != null);
 
-/** Shared analysis used by buildQueue and queueStats. */
-function analyse(input) {
+const usable = (card) => !card || !card.suspended;
+const isNew = (card) => !card || !card.state || card.state.status === 'new';
+
+/** Everything that can be studied at all, before due dates and daily limits. */
+function candidates(input) {
   const settings = { ...DEFAULT_QUEUE_SETTINGS, ...(input.settings || {}) };
-  const now = input.nowMs ?? Date.now();
   const words = input.words || [];
   const sentences = input.sentences || [];
   const cards = input.cards || new Map();
   const suspendedClips = input.suspendedClips || new Set();
-  const exclude = input.exclude || new Set();
   const { list: vocabList, set: vocabSet } = normaliseVocab(input.vocab);
-  const eod = endOfToday(now, settings.dayStart);
-  const sod = startOfDay(now, settings.dayStart);
-
-  const usable = (card) => !card || !card.suspended;
-  const isNew = (card) => !card || !card.state || card.state.status === 'new';
-  const dueOf = (card) => card.state.due;
   const resolve = (s, t) => lookupWord(words, s, t) || (input.lookup ? input.lookup(s, t) : undefined);
   const hasClip = (w) => (w.clips || []).some((c) => !suspendedClips.has(clipKey(c)));
 
@@ -189,7 +184,7 @@ function analyse(input) {
   // listening card is suspended) counts as soon as it is in the vocab, or its sentences would stay
   // locked forever; `heard` holds only the words really passed.
   const earSet = new Set(); const heard = new Set();
-  let listenTotal = 0;
+  let listenTotal = 0; let wordsRead = 0; let wordsNoAudio = 0;
   vocabList.forEach((v, order) => {
     const w = resolve(v.s, v.t);
     const listenCard = w && cards.get(`listen:${w.id}`);
@@ -198,6 +193,8 @@ function analyse(input) {
     else if (passed(listenCard)) { earSet.add(v.s); heard.add(v.s); }
     if (!w || seenWords.has(w.id)) return;
     seenWords.add(w.id);
+    if (v.known || passed(cards.get(`word:${w.id}`))) wordsRead++;
+    if (!(w.clips || []).length) wordsNoAudio++;
     const cand = { ref: w.id, word: w, order, addedAt: v.addedAt || 0 };
     if (!v.known) wordCands.push({ ...cand, cardId: `word:${w.id}`, kind: 'word' });
     if (!testable) return;
@@ -210,6 +207,27 @@ function analyse(input) {
   const goodSentences = sentences.filter((s) => s && s.id && s.clip && !suspendedClips.has(clipKey(s.clip)));
   const sentCands = goodSentences.filter((s) => isSentenceUnlocked(s, earSet, settings.threshold, heard))
     .map((s) => ({ cardId: `sentence:${s.id}`, kind: 'sentence', ref: s.id, sentence: s }));
+
+  return { settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences, earSet, heard, listenTotal, wordsRead, wordsNoAudio };
+}
+
+/** Sentences unlocked now, out of all: { unlocked, total }. `cards` overrides input.cards. */
+export function unlockProgress(input, cards = input.cards) {
+  const { sentCands, goodSentences } = candidates({ ...input, cards });
+  return { unlocked: sentCands.length, total: goodSentences.length };
+}
+
+/** Shared analysis used by buildQueue and queueStats. */
+function analyse(input) {
+  const {
+    settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences,
+    earSet, heard, listenTotal, wordsRead, wordsNoAudio,
+  } = candidates(input);
+  const now = input.nowMs ?? Date.now();
+  const exclude = input.exclude || new Set();
+  const eod = endOfToday(now, settings.dayStart);
+  const sod = startOfDay(now, settings.dayStart);
+  const dueOf = (card) => card.state.due;
 
   // Introduced-today counts (per-day caps on new cards).
   const newToday = { word: 0, listen: 0, sentence: 0, ...(input.newToday || {}) };
@@ -295,7 +313,7 @@ function analyse(input) {
   const waitingL = L.due.length ? newL.length : 0;
   if (waitingL) newL = [];
 
-  return { W, L, S, newW, newL, waitingW, waitingL, capS, size, sentCands, heard, listenTotal };
+  return { W, L, S, newW, newL, waitingW, waitingL, capS, size, sentCands, heard, listenTotal, wordsRead, wordsNoAudio, sentencesTotal: goodSentences.length };
 }
 
 const strip = (c) => ({ cardId: c.cardId, kind: c.kind, ref: c.ref, ...(c.add ? { add: c.add } : {}), ...(c.unlocks !== undefined ? { unlocks: c.unlocks } : {}) });
@@ -316,12 +334,15 @@ export function buildQueue(input) {
 
 /** Counts for the home screen tiles and stats. */
 export function queueStats(input) {
-  const { W, L, S, newW, newL, waitingW, waitingL, capS, sentCands, heard, listenTotal } = analyse(input);
+  const { W, L, S, newW, newL, waitingW, waitingL, capS, sentCands, heard, listenTotal, wordsRead, wordsNoAudio, sentencesTotal } = analyse(input);
   return {
     words: { due: W.due.length, new: newW.length, waiting: waitingW },
     listen: { due: L.due.length, new: newL.length, waiting: waitingL, passed: heard.size, total: listenTotal },
     sentences: { due: S.due.length, new: Math.min(capS, S.fresh.length) },
+    wordsRead,
+    wordsNoAudio,
     sentencesUnlocked: sentCands.length,
+    sentencesTotal,
   };
 }
 

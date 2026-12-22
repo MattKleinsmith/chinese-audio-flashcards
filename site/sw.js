@@ -28,6 +28,7 @@ const SHELL = [
   './js/queue.js',
   './js/audio.js',
   './js/pinyin.js',
+  './js/sandhi.js',
   './js/util.js',
   './js/progress.js',
   './js/update.js',

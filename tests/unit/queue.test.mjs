@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, lookupWord,
+  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, unlockProgress, lookupWord,
 } from '../../site/js/queue.js';
 import { newCardState, MINUTE, DAY } from '../../site/js/scheduler.js';
 
@@ -225,4 +225,11 @@ test('sentences unlock only when their words have been passed by ear', () => {
 test('a word still being learned by reading is not tested by ear yet', () => {
   const card = reviewCard(`word:${wid('学习')}`, 'word', wid('学习'), NOW); card[1].state.status = 'learning';
   assert.deepEqual(buildQueue(listenBase({ vocab: vocabOf('学习', '朋友'), cards: new Map([card]) })).map((c) => c.ref), [wid('朋友')]);
+});
+
+test('unlockProgress counts unlocked sentences out of all, now and with other cards', () => {
+  const input = base({ vocab: vocabOf('喜欢', '图书馆'), cards: new Map(heard('喜欢')) });
+  const total = queueStats(input).sentencesTotal;
+  assert.deepEqual(unlockProgress(input), { unlocked: 0, total });
+  assert.deepEqual(unlockProgress(input, new Map(heard('喜欢', '图书馆'))), { unlocked: 1, total });
 });

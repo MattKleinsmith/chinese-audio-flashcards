@@ -4,6 +4,7 @@
 
 import { h, clear, pinyinEl, glossList, debounce, plural } from '../util.js';
 import { stripTones } from '../pinyin.js';
+import { spokenWord } from '../sandhi.js';
 
 const PAGE = 200;
 const FILTERS = [
@@ -91,11 +92,12 @@ export function render(root, app) {
   }
 
   function row(v, w, status) {
+    const pinyin = v.p || (w && w.p) || '';
     const hasAudio = !!(w && w.clips && w.clips.length);
     const li = h('li', { class: 'vocab-row', 'data-testid': 'vocab-row' },
       h('span', { class: 'hz', lang: 'zh-Hans' }, (w && w.w) || v.s),
       h('span', { class: 'grow' },
-        pinyinEl(v.p || (w && w.p) || '', { toneColors: state.settings.toneColors }),
+        pinyinEl(pinyin, { toneColors: state.settings.toneColors, spoken: spokenWord(v.s, pinyin, (s) => state.data.pinyinOf(s).length > 0) }),
         h('span', { class: 'muted small def' }, glossList(w ? w.d : v.d)[0] || glossList(v.d)[0] || '')),
       h('span', { class: `audio-flag${hasAudio ? ' has' : ''}`, title: hasAudio ? 'Has audio' : 'No audio', 'aria-label': hasAudio ? 'Has audio' : 'No audio' }, '♪'),
       h('span', { class: `chip status ${status}` }, status === 'none' ? '—' : status),

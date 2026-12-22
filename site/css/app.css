@@ -323,6 +323,19 @@ body[data-route="study"] main { max-width: 640px; }
 .tones .t3, .py.t3 { color: var(--t3); }
 .tones .t4, .py.t4 { color: var(--t4); }
 .tones .t5, .py.t5 { color: var(--t5); }
+/* A tone that changes in speech: written form small and struck through, then the spoken one. */
+.sandhi { white-space: nowrap; }
+.sandhi .was { font-size: 0.75em; opacity: 0.65; text-decoration: line-through; text-decoration-thickness: 2px; }
+.sandhi .to { font-size: 0.7em; color: var(--muted); margin: 0 0.2em; }
+.pinyin .sandhi { border-bottom: 2px dotted var(--muted); }
+/* Under a sentence's characters there is no width for that, so the spoken form goes below. */
+.py .sandhi { display: inline-flex; flex-direction: column; align-items: center; }
+.py .sandhi .was { font-size: 1em; text-decoration-thickness: 1px; }
+.py .sandhi .to { display: none; }
+.py .sandhi .now { font-weight: 700; }
+.unlock-line { margin: 4px 0 0; }
+.unlock-line strong { color: var(--accent-text); }
+.unlock-line .muted { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .defs { list-style: none; margin: 0; padding: 0; color: var(--fg); }
 .defs li { margin: 2px 0; }
 .defs li + li { color: var(--muted); }

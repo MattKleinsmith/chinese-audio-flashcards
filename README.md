@@ -47,6 +47,12 @@ per day* (default 20), starting with those that complete a sentence you can alre
 without a recording cannot be tested by ear, so sentences count them as known once they are in your
 vocab.
 
+### Tones that change in speech
+
+Where speech replaces the written tone (不用 bù → bú, 一起 yī → yì, 可以 kě → ké), the written
+syllable is struck through and the spoken one follows it. Words use the standard rules
+(`site/js/sandhi.js`); sentences show what the speaker in the recording actually said.
+
 ### New words to read
 
 - **Reviews come first.** No new word is shown while any word is due.

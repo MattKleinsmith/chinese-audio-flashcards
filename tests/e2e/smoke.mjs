@@ -102,7 +102,7 @@ async function main() {
     await page.waitForSelector('[data-testid=tile-sentences]');
     assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-words', 'tile-listen', 'tile-sentences']);
     assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/[1-9]\d*$/, 'listening starts from zero');
-    assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim(), '0', 'no sentences before any word is passed by ear');
+    assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));
     assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);

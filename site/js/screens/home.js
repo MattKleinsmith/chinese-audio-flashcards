@@ -90,9 +90,12 @@ export function render(root, app) {
   screen.append(tiles);
 
   screen.append(h('section', { class: 'stats', 'aria-label': 'Stats' },
-    stat(state.vocab.size, 'vocab words', 'stat-vocab'),
+    stat(`${stats.wordsRead}/${state.vocab.size}`, 'passed by sight', 'stat-sight'),
     stat(`${stats.listen.passed}/${stats.listen.total}`, 'passed by ear', 'stat-listen'),
-    stat(stats.sentencesUnlocked, 'sentences unlocked', 'stat-sentences')));
+    stat(`${stats.sentencesUnlocked}/${stats.sentencesTotal}`, 'sentences unlocked', 'stat-sentences')));
+  if (stats.wordsNoAudio) {
+    screen.append(h('p', { class: 'muted small', 'data-testid': 'no-audio-note' }, `${stats.wordsNoAudio} of your words have no recording, so they can’t be tested by ear.`));
+  }
 
   screen.append(h('div', { class: 'row gap' },
     h('a', { class: 'btn', href: '#/import', 'aria-label': 'Import more words' }, '+ Import words'),

@@ -1,6 +1,6 @@
 // util.js — small DOM and formatting helpers shared by the screens (no app state here).
 
-import { pinyinSegments } from './pinyin.js';
+import { pinyinSegments, numericToMarks, toneOf } from './pinyin.js';
 
 /**
  * Create an element. attrs: `class`, `text`, `html` (trusted strings only), `on<event>`
@@ -74,13 +74,29 @@ export function banner(message) {
 }
 
 /** Render a pinyin string as tone-coloured spans (classes t1..t5). */
-export function pinyinEl(p, { toneColors = true, className = 'pinyin' } = {}) {
+export function pinyinEl(p, { toneColors = true, className = 'pinyin', spoken = null } = {}) {
   const wrap = h('span', { class: className + (toneColors ? ' tones' : ''), lang: 'zh-Latn-pinyin' });
+  if (spoken && spoken.some((x) => x.said)) {
+    spoken.forEach((x, i) => { if (i) wrap.append(' '); wrap.append(syllableEl(x)); });
+    return wrap;
+  }
   for (const seg of pinyinSegments(p)) {
     if (!seg.tone) wrap.append(seg.text);
     else wrap.append(h('span', { class: `t${seg.tone}`, text: seg.text }));
   }
   return wrap;
+}
+
+/**
+ * One syllable from sandhi.js ({ p, said }). When speech changes the tone, the written syllable is
+ * struck through with the spoken one after it: b̶ù̶ → bú.
+ */
+export function syllableEl({ p, said }) {
+  const written = numericToMarks(p);
+  if (!said) return h('span', { class: `t${toneOf(p)}`, text: written });
+  const now = numericToMarks(said);
+  return h('span', { class: 'sandhi', role: 'img', 'aria-label': `${written}, said ${now}`, title: `Written ${written}, said ${now}`, 'data-testid': 'sandhi' },
+    h('span', { class: `was t${toneOf(p)}` }, written), h('span', { class: 'to' }, '→'), h('span', { class: `now t${toneOf(said)}` }, now));
 }
 
 /** Read a File as UTF-8 text. */

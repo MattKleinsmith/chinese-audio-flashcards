@@ -13,11 +13,12 @@
 // audio, anywhere on this screen. The only audio UI is the Replay button (with a pulsing ring
 // while playing). The session counter "done/total" counts CARDS, not audio time.
 
-import { h, clear, pinyinEl, glossList, formatDuration, plural, dismissToast, hskLabel } from '../util.js';
+import { h, clear, pinyinEl, glossList, formatDuration, plural, dismissToast, hskLabel, syllableEl } from '../util.js';
 import { gradeCard, previewIntervals } from '../scheduler.js';
 import { preload, SLOW_RATE, normaliseRate, REWIND_STEPS } from '../audio.js';
 import { sentenceTokens, isKnownToken, clipKey, orderReadings } from '../queue.js';
 import { numericToMarks, toneOf } from '../pinyin.js';
+import { spokenWord, spokenSentence } from '../sandhi.js';
 import { MODES } from './home.js';
 
 const GRADES = [
@@ -43,6 +44,7 @@ export function render(root, app, [mode]) {
 
   // Per-card view state.
   let item = null; let card = null; let content = null; let clip = null;
+  let spoken = []; // per syllable { p, said }, see sandhi.js
   let revealed = false; let soundShown = false; let shownAt = 0; let busy = false;
   // Hints on the front: how many syllables' pinyin are shown, and which of those also show
   // their character (tapped). Reset for every card.
@@ -205,6 +207,7 @@ export function render(root, app, [mode]) {
     item = session.queue[session.pos];
     content = item.kind === 'sentence' ? data.sentencesById.get(item.ref) : data.wordById(item.ref);
     if (!content) { session.queue.splice(session.pos, 1); return showCard(); } // data changed; skip silently
+    spoken = item.kind === 'sentence' ? spokenSentence(content, (s) => data.pinyinOf(s)) : spokenWord(content.s, content.p, (s) => data.pinyinOf(s).length > 0);
     card = await state.ensureCard(item);
     clip = chooseClip(item.kind, content, card.state);
     if (!clip && item.kind !== 'word') { session.queue.splice(session.pos, 1); return showCard(); } // every clip was reported bad
@@ -252,7 +255,7 @@ export function render(root, app, [mode]) {
     cardArea.append(
       ...wordHead(w, soundShown),
       ...(audioReady() ? [replayBtn, transport] : []),
-      ...(revealed ? wordMeaning(w, 'Last missing word in') : []));
+      ...(revealed ? wordMeaning(w) : []));
     if (revealed) { renderGrades(); return; }
     if (item.add && !soundShown) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
     const label = soundShown ? 'Show meaning' : 'Show pinyin';
@@ -274,10 +277,9 @@ export function render(root, app, [mode]) {
   // revealed syllable also shows its character. Nothing reveals the sentence length or word
   // boundaries: revealed syllables are followed by "…" while more remain.
   function hintSyllables() {
-    if (item.kind === 'sentence') return content.chars.map((c, i) => ({ c, p: content.cp[i] || '' }));
-    const syl = String(content.p || '').trim().split(/\s+/);
+    if (item.kind === 'sentence') return content.chars.map((c, i) => ({ c, ...spoken[i] }));
     const chars = [...content.s];
-    return chars.length === syl.length ? chars.map((c, i) => ({ c, p: syl[i] })) : [{ c: content.s, p: content.p || '' }];
+    return chars.length === spoken.length ? chars.map((c, i) => ({ c, ...spoken[i] })) : [{ c: content.s, p: content.p || '' }];
   }
 
   function hintArea() {
@@ -286,9 +288,9 @@ export function render(root, app, [mode]) {
     const strip = h('div', { class: 'hint-strip', lang: 'zh-Hans', 'data-testid': 'hint-strip', 'aria-live': 'polite' },
       syls.slice(0, hintCount).map((x, i) => h('button', {
         class: `hint-syl${hintChars.has(i) ? ' with-char' : ''}`, type: 'button', 'data-testid': 'hint-syl',
-        'aria-label': hintChars.has(i) ? `${x.c} ${numericToMarks(x.p)}` : `${numericToMarks(x.p)}, tap to show the character`,
+        'aria-label': hintChars.has(i) ? `${x.c} ${numericToMarks(x.said || x.p)}` : `${numericToMarks(x.said || x.p)}, tap to show the character`,
         onclick: (e) => { e.stopPropagation(); if (hintChars.has(i)) hintChars.delete(i); else hintChars.add(i); renderCard(); },
-      }, hintChars.has(i) ? h('span', { class: 'hint-hz' }, x.c) : null, h('span', { class: 'hint-py', lang: 'zh-Latn-pinyin' }, numericToMarks(x.p)))),
+      }, hintChars.has(i) ? h('span', { class: 'hint-hz' }, x.c) : null, h('span', { class: 'hint-py', lang: 'zh-Latn-pinyin' }, syllableEl(x)))),
       hintCount && more ? h('span', { class: 'hint-more', 'aria-hidden': 'true' }, '…') : null);
     const btn = h('button', {
       class: 'chip toggle hint-btn', type: 'button', 'data-testid': 'hint', disabled: !more,
@@ -327,6 +329,7 @@ export function render(root, app, [mode]) {
     try {
       const now = Date.now();
       const wasNew = !card.state || card.state.status === 'new';
+      const before = item.kind === 'sentence' ? null : state.unlockProgress();
       const next = { ...card, state: gradeCard(card.state, g, now) };
       if (wasNew && !next.introducedAt) next.introducedAt = now;
       const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null };
@@ -348,6 +351,11 @@ export function render(root, app, [mode]) {
       }
       history.push(entry);
       session.pos++;
+      if (before) {
+        const after = state.unlockProgress();
+        const gain = after.unlocked - before.unlocked;
+        if (gain > 0) app.toast(`🎉 +${plural(gain, 'sentence')} unlocked · ${after.unlocked} / ${after.total}`, { ms: 2500 });
+      }
       await showCard();
     } finally { busy = false; }
   }
@@ -450,21 +458,33 @@ export function render(root, app, [mode]) {
     return [
       h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': withPinyin ? 'answer-hanzi' : 'word-front' }, ...colouredHanzi(w.w || w.s, w.p, tc)),
       settings.showTraditional && w.t && w.t !== w.s ? h('div', { class: 'trad muted', lang: 'zh-Hant' }, w.t) : null,
-      withPinyin ? pinyinEl(w.p, { toneColors: tc, className: 'pinyin big' }) : null,
+      withPinyin ? pinyinEl(w.p, { toneColors: tc, className: 'pinyin big', spoken }) : null,
     ].filter(Boolean);
   }
 
-  function wordMeaning(w, unlockText) {
+  /** What passing this word by ear adds right now: "+2 sentences when passed · 31 → 33 / 1994". */
+  function unlockLine() {
+    const now = state.unlockProgress();
+    const then = state.unlockProgressIfPassed(card);
+    const gain = then.unlocked - now.unlocked;
+    if (gain <= 0) return null;
+    return h('p', { class: 'unlock-line', 'data-testid': 'unlocks' },
+      h('strong', {}, `+${plural(gain, 'sentence')}`), ' once passed',
+      h('span', { class: 'muted small' }, `${now.unlocked} → ${then.unlocked} / ${then.total} unlocked`));
+  }
+
+  function wordMeaning(w) {
     const defs = glossList(w.d);
     return [
       h('ul', { class: 'defs', 'data-testid': 'meaning' }, (defs.length ? defs.slice(0, 3) : ['No definition']).map((d) => h('li', {}, d))),
       w.hsk ? h('span', { class: 'badge' }, hskLabel(w.hsk)) : null,
-      item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `${unlockText} ${plural(item.unlocks, 'sentence')}`) : null,
+      item.kind === 'listen' ? unlockLine() : null,
+      item.kind === 'word' && item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `Last missing word in ${plural(item.unlocks, 'sentence')}`) : null,
     ].filter(Boolean);
   }
 
   function wordBack(w) {
-    return h('div', { class: 'answer word-answer', 'data-testid': 'answer' }, ...wordHead(w, true), ...wordMeaning(w, 'Unlocks'));
+    return h('div', { class: 'answer word-answer', 'data-testid': 'answer' }, ...wordHead(w, true), ...wordMeaning(w));
   }
 
   let popover = null;
@@ -485,14 +505,14 @@ export function render(root, app, [mode]) {
       const tok = h('span', {
         class: 'tok', role: 'button', tabindex: '0', 'data-known': String(known), 'data-word': text,
         'data-testid': 'tok', 'aria-label': `${text}: show meaning`,
-        onclick: (e) => { e.stopPropagation(); openPopover(tok, text, s.cp.slice(a, b)); },
-        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); openPopover(tok, text, s.cp.slice(a, b)); } },
+        onclick: (e) => { e.stopPropagation(); openPopover(tok, text, s.cp.slice(a, b), spoken.slice(a, b)); },
+        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); openPopover(tok, text, s.cp.slice(a, b), spoken.slice(a, b)); } },
       });
       // Two-row grid: hanzi on top, its pinyin (from `cp`) underneath, one column per char.
       for (let k = a; k < b; k++) {
-        const py = s.cp[k] || '';
+        const { p: py = '' } = spoken[k] || {};
         tok.append(h('span', { class: `hz${tc ? ` t${toneOf(py)}` : ''}` }, s.chars[k]));
-        if (showPy) tok.append(h('span', { class: `py${tc ? ` t${toneOf(py)}` : ''}`, lang: 'zh-Latn-pinyin' }, numericToMarks(py)));
+        if (showPy) tok.append(h('span', { class: `py${tc ? ` tones t${toneOf(py)}` : ''}`, lang: 'zh-Latn-pinyin' }, spoken[k]?.said ? syllableEl(spoken[k]) : numericToMarks(py)));
       }
       wrap.append(tok);
     });
@@ -506,7 +526,7 @@ export function render(root, app, [mode]) {
     return box;
   }
 
-  function openPopover(tokEl, text, cps) {
+  function openPopover(tokEl, text, cps, said) {
     closePopover();
     const w = data.lookup(text);
     const inVocab = state.vocab.has(text) || (w && state.vocab.has(w.s));
@@ -531,7 +551,8 @@ export function render(root, app, [mode]) {
     popover = h('div', { class: 'popover', role: 'dialog', 'aria-label': `Meaning of ${text}`, 'data-testid': 'popover' },
       h('div', { class: 'pop-head' },
         h('span', { class: 'pop-hz', lang: 'zh-Hans' }, text),
-        pinyinEl(pinyin, { toneColors: settings.toneColors })),
+        // In this sentence: show a changed tone only if the reading is the one being said.
+        pinyinEl(pinyin, { toneColors: settings.toneColors, spoken: said.map((x) => x.p).join(' ') === pinyin ? said : null })),
       defs.length ? h('ul', { class: 'defs' }, defs.slice(0, 3).map((d) => h('li', {}, d)))
         : w && w.charGlosses
           ? h('ul', { class: 'defs chars' }, w.charGlosses.map((cg) => h('li', {}, h('span', { lang: 'zh-Hans' }, cg.c), ' ', pinyinEl(cg.p, { toneColors: settings.toneColors, className: 'pinyin small' }), cg.d.length ? ` — ${cg.d.join('; ')}` : '')))

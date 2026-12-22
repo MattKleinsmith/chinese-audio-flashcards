@@ -4,7 +4,7 @@
 // thrown, so a flaky IndexedDB cannot break a study session).
 
 import { loadSettings, getMeta, setMeta, DEFAULT_SETTINGS, STORES } from './db.js';
-import { buildQueue, queueStats } from './queue.js';
+import { buildQueue, queueStats, unlockProgress } from './queue.js';
 import { newCardState } from './scheduler.js';
 
 export const BACKUP_FORMAT = 'clf-backup';
@@ -55,6 +55,15 @@ export class AppState {
 
   buildQueue(mode, extra) { return buildQueue(this.queueInput(mode, extra)); }
   stats() { return queueStats(this.queueInput('words')); }
+
+  /** Sentences unlocked now, out of all: { unlocked, total }. */
+  unlockProgress() { return unlockProgress(this.queueInput('sentences')); }
+
+  /** The same once this card is passed. */
+  unlockProgressIfPassed(card) {
+    const cards = new Map(this.cards).set(card.cardId, { ...card, state: { ...card.state, status: 'review' } });
+    return unlockProgress(this.queueInput('sentences'), cards);
+  }
 
   /** words.json entry for a vocab word, if any. */
   wordFor(s) { const v = this.vocab.get(s); return this.data.lookup(s, v && v.t); }
