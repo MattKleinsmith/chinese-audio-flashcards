@@ -5,7 +5,7 @@ import { h, relTime } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
-  { id: 'words', label: 'Words', zh: '词', hint: 'One word at a time' },
+  { id: 'words', label: 'Words', zh: '词', hint: 'See a word, recall its sound and meaning' },
   { id: 'sentences', label: 'Sentences', zh: '句', hint: 'Short sentences, many voices' },
   { id: 'mixed', label: 'Mixed', zh: '混', hint: 'Words and sentences' },
 ];

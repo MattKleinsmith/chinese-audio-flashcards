@@ -1,13 +1,12 @@
 // screens/study.js — the card UI (PLAN §5.4).
+// Words are visual cards: the front shows the characters, silently; the back shows pinyin and
+// meaning and plays the recording, if there is one. Sentences are listening cards:
 // Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle),
 // a 0.25× slow-down toggle, a Hint button and Show answer.
 // Back: word card (hanzi, tone-coloured pinyin, definitions, HSK badge) or sentence card
 // (tappable tokens with per-character pinyin in a two-row CSS grid, definition popover,
 // + Add to vocab), the same transport controls (smaller), and the Again / Hard / Good / Easy
 // grade bar.
-//
-// Words with no recording are studied as text: the front shows the characters and there are no
-// audio controls.
 //
 // HARD REQUIREMENT: no elapsed time, no progress bar, no duration and no waveform for the
 // audio, anywhere on this screen. The only audio UI is the Replay button (with a pulsing ring
@@ -160,13 +159,16 @@ export function render(root, app, [mode]) {
   };
   const unsubscribe = player.onChange(setAudioState);
 
+  /** Word cards stay silent until revealed: the sound is part of the answer. */
+  const audioReady = () => !!clip && (item?.kind !== 'word' || revealed);
+
   async function playCurrent() {
-    if (!clip) return;
+    if (!audioReady()) return;
     const res = await player.play(data.clipUrl(clip.file));
     if (res === 'blocked') setAudioState('blocked');
   }
   async function togglePlay() {
-    if (!clip) return;
+    if (!audioReady()) return;
     const res = await player.toggle();
     if (res === 'blocked') setAudioState('blocked');
   }
@@ -210,10 +212,11 @@ export function render(root, app, [mode]) {
     shownAt = Date.now();
     renderCard();
     updateCounter();
-    if (!clip) { player.stop(); warm(3); return; }
+    if (item.kind === 'word') player.stop(); // the previous card's audio must not run on
+    if (!clip) { warm(3); return; }
     player.load(data.clipUrl(clip.file));
     setAudioState('idle');
-    if (settings.autoplay) playCurrent();
+    if (item.kind === 'word') { /* plays on reveal */ } else if (settings.autoplay) playCurrent();
     else setAudioState('blocked');
     preload(data.clipUrl(clip.file));
     warm(3);
@@ -225,14 +228,11 @@ export function render(root, app, [mode]) {
     cardArea.classList.toggle('revealed', revealed);
     replayBtn.classList.toggle('small', revealed);
     transport.classList.toggle('small', revealed);
-    if (clip) cardArea.append(replayBtn, transport);
+    if (audioReady()) cardArea.append(replayBtn, transport);
 
     if (!revealed) {
       if (item.add) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
-      if (!clip) {
-        cardArea.append(h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': 'text-front' }, content.w || content.s),
-          h('p', { class: 'muted small' }, 'No recording for this word'));
-      }
+      if (item.kind === 'word') cardArea.append(h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': 'word-front' }, content.w || content.s));
       cardArea.append(hintArea());
       // Tapping anywhere on the lower half of the card reveals the answer.
       cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: reveal }));
@@ -290,6 +290,7 @@ export function render(root, app, [mode]) {
     revealed = true;
     renderCard();
     updateCounter();
+    if (item.kind === 'word' && settings.autoplay) playCurrent();
   }
 
   async function grade(g) {
@@ -409,17 +410,15 @@ export function render(root, app, [mode]) {
   }
 
   function wordBack(w) {
-    const showPy = settings.showPinyin === true;
-    const tc = settings.toneColors && showPy;
+    const tc = settings.toneColors; // pinyin is always shown: it is half of the answer
     return h('div', { class: 'answer word-answer', 'data-testid': 'answer' },
       h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': 'answer-hanzi' }, ...colouredHanzi(w.w || w.s, w.p, tc)),
       settings.showTraditional && w.t && w.t !== w.s ? h('div', { class: 'trad muted', lang: 'zh-Hant' }, w.t) : null,
-      showPy ? pinyinEl(w.p, { toneColors: tc, className: 'pinyin big' }) : null,
+      pinyinEl(w.p, { toneColors: tc, className: 'pinyin big' }),
       settings.showDefinition && glossList(w.d).length
         ? h('ul', { class: 'defs' }, glossList(w.d).slice(0, 3).map((d) => h('li', {}, d))) : null,
       w.hsk ? h('span', { class: 'badge' }, hskLabel(w.hsk)) : null,
-      item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `Unlocks ${plural(item.unlocks, 'sentence')}`) : null,
-      h('div', { class: 'card-tools' }, pinyinToggle()));
+      item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `Unlocks ${plural(item.unlocks, 'sentence')}`) : null);
   }
 
   let popover = null;
@@ -560,7 +559,7 @@ export function render(root, app, [mode]) {
     if (e.ctrlKey || e.metaKey || !item) return;
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); reveal(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); player.seekBy(-REWIND_STEPS[0]); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (audioReady()) player.seekBy(-REWIND_STEPS[0]); }
     else if (e.key === 'r' || e.key === 'R') playCurrent();
     else if ((e.key === 'h' || e.key === 'H') && !revealed) { e.preventDefault(); showHint(); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }

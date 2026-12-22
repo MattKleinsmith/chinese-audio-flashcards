@@ -43,7 +43,9 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 ## 4. Study words
 
 1. Home → **Words** tile → **Start**.
-2. The clip should **play by itself** straight away. If the phone blocks autoplay, nothing
+2. Word cards show the **characters**, silently, with no audio controls. Tap **Show answer**: pinyin
+   (always shown) and meaning appear and the recording plays. The listening checks below are for
+   sentence cards, or for the back of a word card. A sentence clip should **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
 3. Check the front of the card. It must show **only** a round Play/Pause
    button, and one row with ↺, −2s and a 0.25× toggle. There must be **no** duration, timer, seek bar, progress line or waveform.

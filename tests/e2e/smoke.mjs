@@ -113,9 +113,18 @@ async function main() {
 
     step('4. Study a word card');
     await page.click('[data-testid=start-words]');
+    await page.waitForSelector('[data-testid=word-front]');
+    const front = (await page.textContent('[data-testid=word-front]')).trim();
+    assert.match(front, /\p{Script=Han}/u);
+    assert.equal(await page.locator('[data-testid=replay], [data-testid=transport]').count(), 0, 'no audio controls on the front of a word');
+    await page.keyboard.press('Space');
+    assert.equal(await page.evaluate(() => document.querySelector('audio').paused), true, 'the front is silent');
+    await noHorizontalScroll(page, 'word front');
+    ok(`word front shows ${front}, silently`);
+    await page.click('[data-testid=reveal]');
     await page.waitForSelector('[data-testid=replay]');
-    assert.ok(await page.isVisible('[data-testid=replay]'));
-    ok('replay button visible');
+    assert.ok(await page.locator('[data-testid=answer] .pinyin').count() === 1, 'pinyin is part of the answer');
+    ok('the back shows pinyin and the replay button');
     assert.equal(await page.locator(FORBIDDEN).count(), 0, 'no duration / seek / progress UI');
     const audio = page.locator('audio');
     assert.equal(await audio.count(), 1, 'exactly one <audio> element');
@@ -150,12 +159,10 @@ async function main() {
     const clipOk = clipResponses.filter((r) => r.url === src && (r.status === 200 || r.status === 206));
     assert.ok(clipOk.length > 0, `clip request succeeded: ${JSON.stringify(clipResponses.slice(0, 5))}`);
     ok(`clip request returned ${clipOk[0].status}`);
-    await noHorizontalScroll(page, 'study front');
+    await noHorizontalScroll(page, 'study back');
     assert.equal(await page.locator('[data-testid=card-label]').count(), 0, 'no kind/gender label on the card');
-    await page.click('[data-testid=reveal]');
-    await page.waitForSelector('[data-testid=answer-hanzi]');
     const hanzi = (await page.textContent('[data-testid=answer-hanzi]')).trim();
-    assert.match(hanzi, /\p{Script=Han}/u);
+    assert.equal(hanzi, front);
     ok(`revealed hanzi: ${hanzi}`);
     assert.equal(await page.locator(FORBIDDEN).count(), 0, 'no duration / seek UI on the back');
     assert.ok(await page.isVisible('[data-testid=replay]'), 'replay still visible on back');
@@ -373,6 +380,7 @@ async function main() {
     await p2.click('[data-testid=hsk-add]');
     await toastText(p2);
     await p2.goto(url + '#/study/words');
+    await p2.click('[data-testid=reveal]');
     await p2.waitForSelector('[data-testid=replay].blocked');
     assert.doesNotMatch(await p2.textContent('[data-testid=replay]'), /Tap to play|Paused|failed/);
     assert.equal(await p2.getAttribute('[data-testid=replay]', 'aria-label'), 'Play audio');
@@ -405,12 +413,14 @@ async function main() {
       await p3.click(`[data-testid=grade-${g}]`);
       await p3.waitForFunction((prev) => document.querySelector('[data-testid=session-count]').textContent !== prev, n);
     };
-    await p3.waitForSelector('[data-testid=replay]');
+    await p3.waitForSelector('[data-testid=word-front]');
     await answer('good');
-    assert.equal((await p3.textContent('[data-testid=text-front]')).trim(), '高速公路');
+    await p3.waitForSelector('[data-testid=reveal]');
+    assert.equal((await p3.textContent('[data-testid=word-front]')).trim(), '高速公路');
+    await p3.click('[data-testid=reveal]');
     assert.equal(await p3.locator('[data-testid=replay]').count(), 0, 'no audio controls without a recording');
-    ok('a word without a recording is shown as text');
-    await answer('good');
+    ok('a word without a recording works the same, minus the audio');
+    await p3.click('[data-testid=grade-good]');
     await p3.waitForSelector('[data-testid=summary]');
     if (canIntroduce) {
       assert.equal(await p3.textContent('[data-testid=study-more]'), 'Study more');

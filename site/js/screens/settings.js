@@ -84,12 +84,12 @@ export function render(root, app) {
 
     h('section', { class: 'card' },
       h('h2', {}, 'Study'),
-      toggle(app, 'autoplay', 'Autoplay audio', 'Play each clip when the card appears'),
+      toggle(app, 'autoplay', 'Autoplay audio', 'Sentences play when the card appears, words when you show the answer'),
       toggle(app, 'showMixed', 'Show Mixed mode', 'Words and sentences in one session'),
       select(app, 'rate', 'Playback speed', RATES.map((r) => [r, r === 1 ? '1× (natural speed)' : `${r}× — pitch preserved`]), {
         parse: (v) => normaliseRate(v), onChange: (v) => app.player.setRate(v),
       }),
-      toggle(app, 'showPinyin', 'Show pinyin', 'Also switchable on each card; tone colours follow it'),
+      toggle(app, 'showPinyin', 'Show pinyin on sentences', 'Also switchable on each card; tone colours follow it. Word answers always show it'),
       toggle(app, 'showSpacing', 'Show word spacing in sentences', 'Also switchable on each card; Chinese is normally written without spaces'),
       toggle(app, 'toneColors', 'Tone colours'),
       toggle(app, 'showTraditional', 'Show traditional characters'),

@@ -1,7 +1,7 @@
 # 听力卡 · Listening Cards
 
-Listening flashcards for Chinese. The **front** of each card is a clip of a **native speaker**
-(no TTS). The **back** shows the characters, pinyin and definition. The clips are single words
+Listening flashcards for Chinese. The **front** of a sentence card is a clip of a **native speaker**
+(no TTS); the front of a word card shows its characters. The **back** shows the characters, pinyin and definition. The clips are single words
 or short sentences built from the vocabulary you already know, so you can do
 a few reps while waiting in line.
 
@@ -19,7 +19,7 @@ a few reps while waiting in line.
    automatically, and you can fix the mapping in the preview. Imports add up across files,
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
-2. **Study**: tap *Start* on Words or Sentences (Mixed can be enabled in Settings). The clip plays automatically. The big
+2. **Study**: tap *Start* on Words or Sentences (Mixed can be enabled in Settings). Sentence clips play automatically; a word shows its characters and plays when you show the answer. The big
    button pauses and resumes; the row under it restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. Keyboard: space
@@ -37,8 +37,8 @@ On a phone, use *Add to Home Screen* so it runs full-screen. The full manual tes
 
 ## Words mode
 
-One word at a time, with spaced repetition. The front plays the word; words that have no recording
-show their characters instead.
+One word at a time, with spaced repetition. These are visual cards: the front
+shows the characters, the back shows pinyin and meaning and plays the recording if there is one.
 
 - **Reviews come first.** No new word is shown while any word is due.
 - **New words per day** is set in Settings (default 8) and applies once the reviews are done.
