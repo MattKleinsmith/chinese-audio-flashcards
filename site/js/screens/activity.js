@@ -114,7 +114,7 @@ export function render(root, app) {
     activity.append(h('h3', {}, 'Last 14 days'), table);
     const label = (cardId) => {
       const [kind, id] = cardId.split(/:(.*)/);
-      if (kind === 'word') return data.wordById(id)?.s || id;
+      if (kind === 'word' || kind === 'listen') return data.wordById(id)?.s || id;
       if (kind === 'sentence') return data.sentencesById.get(id)?.text || id;
       return cardId;
     };

@@ -1,9 +1,8 @@
 # 听力卡 · Listening Cards
 
-Listening flashcards for Chinese. The **front** of a sentence card is a clip of a **native speaker**
-(no TTS); the front of a word card shows its characters. The **back** shows the characters, pinyin and definition. The clips are single words
-or short sentences built from the vocabulary you already know, so you can do
-a few reps while waiting in line.
+Flashcards for Chinese that track reading and listening separately. The clips are recordings of
+**native speakers** (no TTS): single words, or short sentences built from words you already know, so
+you can do a few reps while waiting in line.
 
 **Live app:** https://mattkleinsmith.github.io/chinese-audio-flashcards/
 
@@ -19,7 +18,7 @@ a few reps while waiting in line.
    automatically, and you can fix the mapping in the preview. Imports add up across files,
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
-2. **Study**: tap *Start* on Words or Sentences (Mixed can be enabled in Settings). Sentence clips play automatically; a word shows its characters and plays when you show the answer. The big
+2. **Study**: tap *Start* on one of the three modes (below). Audio plays automatically. The big
    button pauses and resumes; the row under it restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. Keyboard: space
@@ -27,18 +26,28 @@ a few reps while waiting in line.
    z or Backspace undo, h hint. **Hint** (front of the card) reveals the pinyin of one more syllable per tap, as spoken; tap a
    revealed syllable to see its character. Hints used are recorded in the activity log. The ↶ button brings back the previous card, revealed, with its grade
    reverted, handy for showing someone the card you just did.
-3. A sentence card only appears when you know every word in it. In Settings you can allow 1 or
-   2 unknown words. Tap any word in a revealed sentence to see its definition, or add it to
-   your vocab.
+3. Tap any word in a revealed sentence to see its definition, or add it to your vocab.
 4. **Back up** from Settings → *Export everything*. Everything is stored in this browser only.
 
 On a phone, use *Add to Home Screen* so it runs full-screen. The full manual test script is in
 [docs/TESTING.md](docs/TESTING.md).
 
-## Words mode
+## The three modes
 
-One word at a time, with spaced repetition. These are visual cards: the front
-shows the characters, the back shows pinyin and meaning and plays the recording if there is one.
+| Mode | Front | Then | Which words |
+|---|---|---|---|
+| **Read words** | characters, silent | pinyin and audio, then the meaning | your vocab, plus new words |
+| **Hear words** | audio of a word | characters, pinyin and meaning | your vocab words that have a recording |
+| **Hear sentences** | audio of a sentence | the sentence, tappable word by word | sentences whose words you passed in Hear words |
+
+Reading and listening are tracked separately: knowing a word by sight counts for nothing in *Hear
+words*, which starts at zero. A word is *passed by ear* once it leaves its learning steps (Good
+twice, or Easy once), and stays passed if you later miss it. Hear words introduces *New words to hear
+per day* (default 20), starting with those that complete a sentence you can already read. Words
+without a recording cannot be tested by ear, so sentences count them as known once they are in your
+vocab.
+
+### New words to read
 
 - **Reviews come first.** No new word is shown while any word is due.
 - **New words per day** is set in Settings (default 8) and applies once the reviews are done.

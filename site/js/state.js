@@ -54,19 +54,18 @@ export class AppState {
   }
 
   buildQueue(mode, extra) { return buildQueue(this.queueInput(mode, extra)); }
-  stats() { return queueStats(this.queueInput('mixed')); }
+  stats() { return queueStats(this.queueInput('words')); }
 
   /** words.json entry for a vocab word, if any. */
   wordFor(s) { const v = this.vocab.get(s); return this.data.lookup(s, v && v.t); }
 
-  /** SRS status label for a vocab word: none | known | new | learning | review | suspended. */
+  /** Reading status label for a vocab word: none | known | new | learning | review | suspended. */
   wordStatus(s) {
     if (this.vocab.get(s)?.known) return 'known';
     const w = this.wordFor(s);
     if (!w) return 'none';
     const card = this.cards.get(`word:${w.id}`);
     if (card && card.suspended) return 'suspended';
-    if (w.clips.length && !w.clips.some((c) => !this.suspendedClips.has(c.id || c.file))) return 'suspended';
     return card ? card.state.status : 'new';
   }
 
@@ -74,10 +73,9 @@ export class AppState {
 
   /**
    * Add entries (union, idempotent: existing words are left untouched).
-   * @returns {{ added, withAudio, unlocked }} unlocked = newly unlocked sentences
+   * @returns {{ added, withAudio }}
    */
   async addVocab(entries, source, listName) {
-    const before = this.stats().sentencesUnlocked;
     const now = Date.now();
     const rows = [];
     let i = 0;
@@ -93,8 +91,7 @@ export class AppState {
     }
     if (rows.length) await safe(this.db.putMany('vocab', rows), 'save vocab');
     const withAudio = rows.filter((r) => this.data.hasAudio(r.s, r.t)).length;
-    const unlocked = Math.max(0, this.stats().sentencesUnlocked - before);
-    return { added: rows.length, withAudio, unlocked };
+    return { added: rows.length, withAudio };
   }
 
   async removeVocab(keys) {

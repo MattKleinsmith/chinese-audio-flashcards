@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, interleave, lookupWord,
+  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, lookupWord,
 } from '../../site/js/queue.js';
 import { newCardState, MINUTE, DAY } from '../../site/js/scheduler.js';
 
@@ -34,6 +34,8 @@ const base = (over = {}) => ({
 const reviewCard = (cardId, kind, ref, due, extra = {}) => [cardId, {
   cardId, kind, ref, state: { ...newCardState(NOW), status: 'review', interval: 3, due, lastReview: NOW - 3 * DAY }, ...extra,
 }];
+/** Listening cards already passed, for the given words. */
+const heard = (...ss) => ss.map((s) => reviewCard(`listen:${wid(s)}`, 'listen', wid(s), NOW + 9 * DAY));
 
 test('ALWAYS_KNOWN has ≤ 40 unique items, includes the spec list, and is a one-line literal', () => {
   assert.ok(ALWAYS_KNOWN.length <= 40);
@@ -64,10 +66,11 @@ test('traditional vocab entries resolve via the traditional fallback', () => {
   assert.deepEqual(q.map((c) => c.ref), [wid('学习')]);
 });
 
-test('suspended clips and suspended cards are excluded', () => {
+test('listening skips words whose clips or cards are suspended; reading only cares about its own card', () => {
   const vocab = vocabOf('学习', '朋友');
-  const q = buildQueue(base({ vocab, suspendedClips: new Set([`c_${wid('学习')}`]) }));
-  assert.deepEqual(q.map((c) => c.ref), [wid('朋友')]);
+  const suspendedClips = new Set([`c_${wid('学习')}`]);
+  assert.deepEqual(buildQueue(base({ mode: 'listen', vocab, suspendedClips })).map((c) => c.ref), [wid('朋友')]);
+  assert.equal(buildQueue(base({ vocab, suspendedClips })).length, 2);
   const cards = new Map([[`word:${wid('朋友')}`, { cardId: `word:${wid('朋友')}`, kind: 'word', ref: wid('朋友'), state: newCardState(NOW), suspended: true }]]);
   assert.deepEqual(buildQueue(base({ vocab, cards })).map((c) => c.ref), [wid('学习')]);
 });
@@ -79,18 +82,19 @@ test('new words in HSK order, then insertion order', () => {
 
 test('threshold 0 vs 1', () => {
   const vocab = vocabOf('喜欢', '朋友');
-  const t0 = buildQueue(base({ mode: 'sentences', vocab }));
+  const cards = new Map(heard('喜欢', '朋友'));
+  const t0 = buildQueue(base({ mode: 'sentences', vocab, cards }));
   assert.deepEqual(t0.map((c) => c.ref), ['s3']); // s2 has 图书馆 unknown, s1 学生 unknown
-  const t1 = buildQueue(base({ mode: 'sentences', vocab, settings: { ...base().settings, threshold: 1 } }));
+  const t1 = buildQueue(base({ mode: 'sentences', vocab, cards, settings: { ...base().settings, threshold: 1 } }));
   assert.deepEqual(new Set(t1.map((c) => c.ref)), new Set(['s2', 's3']));
   assert.equal(isSentenceUnlocked(SENTS[0], new Set(['我']), 1), false); // only stoplist-known
 });
 
 test('ALWAYS_KNOWN tokens count as known but do not unlock alone (imported-word requirement)', () => {
   // s4 = 我是我: all tokens known, but none is a real vocab word → locked even with 我 in vocab.
-  const q = buildQueue(base({ mode: 'sentences', vocab: vocabOf('我') }));
+  const q = buildQueue(base({ mode: 'sentences', vocab: vocabOf('我'), cards: new Map(heard('我')) }));
   assert.deepEqual(q, []);
-  const stats = queueStats(base({ vocab: vocabOf('我', '朋友') }));
+  const stats = queueStats(base({ vocab: vocabOf('我', '朋友'), cards: new Map(heard('我', '朋友')) }));
   assert.equal(stats.sentencesUnlocked, 1); // s3 我的朋友
 });
 
@@ -131,24 +135,11 @@ test('session size caps the queue; exclude drops cards', () => {
   assert.ok(!q.some((c) => c.ref === wid('学习')));
 });
 
-test('mixed interleaves words and sentences 1:1 while keeping due before new', () => {
-  const vocab = vocabOf('学习', '朋友', '喜欢', '图书馆', '老师');
-  const cards = new Map([reviewCard('sentence:s3', 'sentence', 's3', NOW - MINUTE)]);
-  const q = buildQueue(base({ mode: 'mixed', vocab, cards }));
-  assert.deepEqual(q[0], { cardId: 'sentence:s3', kind: 'sentence', ref: 's3' }); // the only due card
-  const kinds = q.slice(1).map((c) => c.kind);
-  assert.deepEqual(kinds.slice(0, 2), ['word', 'sentence']);
-  assert.deepEqual(interleave([1, 2, 3], ['a']), [1, 'a', 2, 3]);
-});
-
 test('new sentences prefer least recently reviewed vocab words', () => {
   const vocab = vocabOf('喜欢', '图书馆', '朋友');
-  const cards = new Map([
-    // 喜欢/图书馆 reviewed just now; 朋友 never reviewed → s3 (我的朋友) first.
-    reviewCard(`word:${wid('喜欢')}`, 'word', wid('喜欢'), NOW + 3 * DAY, {}),
-    reviewCard(`word:${wid('图书馆')}`, 'word', wid('图书馆'), NOW + 3 * DAY, {}),
-  ]);
-  for (const c of cards.values()) c.state.lastReview = NOW;
+  const cards = new Map(heard('喜欢', '图书馆', '朋友'));
+  // 喜欢/图书馆 heard just now; 朋友 a while ago → s3 (我的朋友) first.
+  for (const s of ['喜欢', '图书馆']) cards.get(`listen:${wid(s)}`).state.lastReview = NOW;
   const q = buildQueue(base({ mode: 'sentences', vocab, cards }));
   assert.deepEqual(q.map((c) => c.ref), ['s3', 's2']);
 });
@@ -194,4 +185,44 @@ test('words without a recording are studied too; words marked known never are', 
   const vocab = vocabOf('冰茶', '朋友');
   vocab.get('朋友').known = true;
   assert.deepEqual(buildQueue(base({ vocab, lookup })).map((c) => c.ref), [wid('冰茶')]);
+});
+
+// ---- Listening is tracked separately --------------------------------------------------------------
+
+const listenBase = (over = {}) => base({ mode: 'listen', settings: { ...base().settings, newListening: 20 }, ...over });
+
+test('listening starts from zero however well the words are read, and has its own daily cap', () => {
+  const vocab = vocabOf('学习', '朋友', '图书馆', '喜欢');
+  vocab.get('喜欢').known = true; // never scheduled for reading, but still tested by ear
+  const cards = new Map(['学习', '朋友', '图书馆'].map((s) => reviewCard(`word:${wid(s)}`, 'word', wid(s), NOW + 99 * DAY)));
+  const st = queueStats(listenBase({ vocab, cards }));
+  assert.deepEqual(st.listen, { due: 0, new: 4, waiting: 0, passed: 0, total: 4 });
+  assert.equal(st.sentencesUnlocked, 0);
+  assert.equal(buildQueue(listenBase({ vocab, cards, settings: { ...base().settings, newListening: 1 } })).length, 1);
+  assert.ok(buildQueue(listenBase({ vocab, cards })).every((c) => c.kind === 'listen' && c.cardId.startsWith('listen:')));
+});
+
+test('listening order: words that complete a readable sentence first, then HSK order', () => {
+  const q = buildQueue(listenBase({ vocab: vocabOf('学习', '老师', '喜欢', '图书馆') }));
+  // Only s2 (我喜欢图书馆) is readable: its two words lead, ahead of the other HSK 1 words.
+  assert.deepEqual(q.map((c) => c.ref), ['喜欢', '图书馆', '学习', '老师'].map(wid));
+  assert.equal(q[1].unlocks, 1);
+});
+
+test('sentences unlock only when their words have been passed by ear', () => {
+  const vocab = vocabOf('喜欢', '图书馆');
+  const ids = (cards, over) => buildQueue(base({ mode: 'sentences', vocab, cards: new Map(cards), ...over })).map((c) => c.ref);
+  const reading = ['喜欢', '图书馆'].map((s) => reviewCard(`word:${wid(s)}`, 'word', wid(s), NOW + DAY));
+  assert.deepEqual(ids(reading), []);
+  assert.deepEqual(ids([...reading, ...heard('喜欢')]), []);
+  assert.deepEqual(ids([...reading, ...heard('喜欢', '图书馆')]), ['s2']);
+  const lapsed = heard('喜欢', '图书馆'); Object.assign(lapsed[0][1].state, { status: 'learning', lapseIvl: 2 });
+  assert.deepEqual(ids(lapsed), ['s2'], 'a lapse does not lock it again');
+  const suspendedClips = new Set([`c_${wid('图书馆')}`]);
+  assert.deepEqual(ids(heard('喜欢'), { suspendedClips }), ['s2'], 'a word without a usable recording does not block it');
+});
+
+test('a word still being learned by reading is not tested by ear yet', () => {
+  const card = reviewCard(`word:${wid('学习')}`, 'word', wid('学习'), NOW); card[1].state.status = 'learning';
+  assert.deepEqual(buildQueue(listenBase({ vocab: vocabOf('学习', '朋友'), cards: new Map([card]) })).map((c) => c.ref), [wid('朋友')]);
 });

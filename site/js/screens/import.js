@@ -128,18 +128,18 @@ export function render(root, app) {
 
   async function doImport() {
     const all = distinctEntries();
-    let added = 0; let withAudio = 0; let unlocked = 0;
+    let added = 0; let withAudio = 0;
     const byList = new Map();
     for (const e of all) { if (!byList.has(e.listName)) byList.set(e.listName, []); byList.get(e.listName).push(e); }
     for (const [listName, entries] of byList) {
       const res = await state.addVocab(entries, 'import', listName);
-      added += res.added; withAudio += res.withAudio; unlocked += res.unlocked;
+      added += res.added; withAudio += res.withAudio;
     }
     sources = [];
     textarea.value = '';
     fileInput.value = '';
     renderPreview();
-    doneToast(app, added, withAudio, unlocked);
+    doneToast(app, added, withAudio);
   }
 
   // ---- HSK quick-add --------------------------------------------------------------------------
@@ -158,14 +158,14 @@ export function render(root, app) {
       onclick: async () => {
         const chosen = checks.filter((c) => c.checked).map((c) => Number(c.value));
         if (!chosen.length) { app.toast('Choose at least one HSK level'); return; }
-        let added = 0; let withAudio = 0; let unlocked = 0;
+        let added = 0; let withAudio = 0;
         for (const n of chosen) {
           const entries = data.wordsAtLevel(n).map((w) => ({ s: w.s, t: w.t !== w.s ? w.t : undefined, p: w.p }));
           const res = await state.addVocab(entries, 'hsk', `HSK ${n}`);
-          added += res.added; withAudio += res.withAudio; unlocked += res.unlocked;
+          added += res.added; withAudio += res.withAudio;
         }
         for (const c of checks) c.checked = false;
-        doneToast(app, added, withAudio, unlocked);
+        doneToast(app, added, withAudio);
       },
     }, 'Add selected levels'));
 
@@ -187,8 +187,8 @@ export function render(root, app) {
   }
 }
 
-function doneToast(app, added, withAudio, unlocked) {
-  app.toast(`Added ${plural(added, 'word')} · ${withAudio} have audio · ${plural(unlocked, 'sentence')} unlocked`, {
+function doneToast(app, added, withAudio) {
+  app.toast(`Added ${plural(added, 'word')} · ${withAudio} have audio`, {
     ms: 7000,
     action: { label: 'Study', onClick: () => { app.player.unlock(); app.navigate('#/'); } },
   });

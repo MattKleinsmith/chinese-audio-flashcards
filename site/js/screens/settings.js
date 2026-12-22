@@ -84,8 +84,7 @@ export function render(root, app) {
 
     h('section', { class: 'card' },
       h('h2', {}, 'Study'),
-      toggle(app, 'autoplay', 'Autoplay audio', 'Sentences play when the card appears, words when you show the answer'),
-      toggle(app, 'showMixed', 'Show Mixed mode', 'Words and sentences in one session'),
+      toggle(app, 'autoplay', 'Autoplay audio', 'Listening cards play when they appear, reading cards when the pinyin is shown'),
       select(app, 'rate', 'Playback speed', RATES.map((r) => [r, r === 1 ? '1× (natural speed)' : `${r}× — pitch preserved`]), {
         parse: (v) => normaliseRate(v), onChange: (v) => app.player.setRate(v),
       }),
@@ -93,11 +92,11 @@ export function render(root, app) {
       toggle(app, 'showSpacing', 'Show word spacing in sentences', 'Also switchable on each card; Chinese is normally written without spaces'),
       toggle(app, 'toneColors', 'Tone colours'),
       toggle(app, 'showTraditional', 'Show traditional characters'),
-      toggle(app, 'showDefinition', 'Show definition on word cards'),
       toggle(app, 'showTranslation', 'Show machine translation of sentences', 'Also switchable on each card; word meanings are from CC-CEDICT'),
-      select(app, 'threshold', 'Unknown words allowed per sentence', [[0, '0 (only known words)'], [1, '1'], [2, '2']]),
+      select(app, 'threshold', 'Words not yet passed by ear, per sentence', [[0, '0 (only passed words)'], [1, '1'], [2, '2']]),
       number(app, 'newWords', 'New words per day', 0, 500, 'Shown once all due words are reviewed. Picks words that unlock sentences, lowest HSK level first'),
       select(app, 'newWordLevel', 'New words start at', [1, 2, 3, 4, 5, 6, 7].map((n) => [n, hskLabel(n)]), { hint: 'Levels follow the November 2025 HSK 3.0 syllabus' }),
+      number(app, 'newListening', 'New words to hear per day', 0, 500, 'Words you can read, tested by ear. Tracked separately from reading'),
       number(app, 'newSentences', 'New sentences per day', 0, 500),
       number(app, 'sessionSize', 'Cards per session', 1, 500),
       select(app, 'dayStart', 'Day starts at', hours),

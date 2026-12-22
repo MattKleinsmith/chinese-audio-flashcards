@@ -1,13 +1,13 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
-// tiles (Words / Sentences, and Mixed if enabled) with due · new counts and small vocab stats. PLAN §5.2.
+// tiles (read words / hear words / hear sentences) with due · new counts and small vocab stats. PLAN §5.2.
 
 import { h, relTime } from '../util.js';
 import { summariseReviews } from './activity.js';
 
 export const MODES = [
-  { id: 'words', label: 'Words', zh: '词', hint: 'See a word, recall its sound and meaning' },
-  { id: 'sentences', label: 'Sentences', zh: '句', hint: 'Short sentences, many voices' },
-  { id: 'mixed', label: 'Mixed', zh: '混', hint: 'Words and sentences' },
+  { id: 'words', label: 'Read words', zh: '词', hint: 'See a word, recall its sound, then its meaning' },
+  { id: 'listen', label: 'Hear words', zh: '听', hint: 'Hear a word you can read' },
+  { id: 'sentences', label: 'Hear sentences', zh: '句', hint: 'Made of words you passed by ear' },
 ];
 
 function lastMode() {
@@ -44,7 +44,7 @@ export function render(root, app) {
   (async () => {
     let reviews = [];
     try { reviews = (await app.db.getAll('reviews')) || []; } catch { /* leave empty */ }
-    const prefix = { words: 'word:', sentences: 'sentence:', mixed: '' };
+    const prefix = { words: 'word:', listen: 'listen:', sentences: 'sentence:' };
     for (const [mode, el] of todayEls) {
       const mine = reviews.filter((r) => r && typeof r.cardId === 'string' && r.cardId.startsWith(prefix[mode]));
       const sum = summariseReviews(mine, { dayStart: state.settings.dayStart, days: 1 });
@@ -62,8 +62,7 @@ export function render(root, app) {
     }
   })();
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
-  const visibleModes = MODES.filter((m) => m.id !== 'mixed' || state.settings.showMixed);
-  for (const m of visibleModes) {
+  for (const m of MODES) {
     const c = stats[m.id];
     const empty = c.due + c.new === 0;
     tiles.append(h('div', { class: `tile${m.id === last ? ' last' : ''}`, 'data-testid': `tile-${m.id}` },
@@ -75,7 +74,7 @@ export function render(root, app) {
       h('p', { class: 'counts' },
         h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), ' due · ',
         h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new)), ' new'),
-      c.waiting ? h('p', { class: 'muted small', 'data-testid': `waiting-${m.id}` }, `${c.waiting} new word${c.waiting === 1 ? '' : 's'} once these reviews are done`) : null,
+      c.waiting ? h('p', { class: 'muted small', 'data-testid': `waiting-${m.id}` }, `${c.waiting} new ${m.id === 'listen' ? 'to your ear ' : `word${c.waiting === 1 ? '' : 's'} `}once these reviews are done`) : null,
       todayLine(m.id),
       h('button', {
         class: `btn ${empty ? '' : 'primary'} block`, type: 'button', 'data-testid': `start-${m.id}`,
@@ -92,7 +91,7 @@ export function render(root, app) {
 
   screen.append(h('section', { class: 'stats', 'aria-label': 'Stats' },
     stat(state.vocab.size, 'vocab words', 'stat-vocab'),
-    stat(stats.wordsWithAudio, 'with audio', 'stat-audio'),
+    stat(`${stats.listen.passed}/${stats.listen.total}`, 'passed by ear', 'stat-listen'),
     stat(stats.sentencesUnlocked, 'sentences unlocked', 'stat-sentences')));
 
   screen.append(h('div', { class: 'row gap' },
@@ -101,8 +100,7 @@ export function render(root, app) {
 
   if (stats.sentencesUnlocked === 0 && app.data.sentences.length) {
     screen.append(h('p', { class: 'muted small' },
-      'No sentences unlocked yet: add more words, or allow 1–2 unknown words per sentence in ',
-      h('a', { href: '#/settings' }, 'Settings'), '.'));
+      'No sentences unlocked yet. Each one unlocks once you have passed all its words in Hear words.'));
   }
 }
 

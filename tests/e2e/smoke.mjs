@@ -100,16 +100,13 @@ async function main() {
     ok(`toast: "${t2.trim()}"`);
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-sentences]');
-    assert.equal(await page.locator('[data-testid=tile-mixed]').count(), 0, 'Mixed hidden by default');
-    await page.goto(url + '#/settings');
-    await page.check('[data-testid=set-showMixed]');
-    await page.goto(url + '#/');
-    await page.waitForSelector('[data-testid=tile-words]');
-    assert.equal(await page.locator('[data-testid=tile-mixed]').count(), 1, 'Mixed tile shown once enabled');
+    assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-words', 'tile-listen', 'tile-sentences']);
+    assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/[1-9]\d*$/, 'listening starts from zero');
+    assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim(), '0', 'no sentences before any word is passed by ear');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));
     assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);
-    ok(`Words and Sentences by default, Mixed after enabling it; Words tile: ${due} due · ${fresh} new`);
+    ok(`three modes, listening at 0; Read words: ${due} due · ${fresh} new`);
 
     step('4. Study a word card');
     await page.click('[data-testid=start-words]');
@@ -121,10 +118,16 @@ async function main() {
     assert.equal(await page.evaluate(() => document.querySelector('audio').paused), true, 'the front is silent');
     await noHorizontalScroll(page, 'word front');
     ok(`word front shows ${front}, silently`);
-    await page.click('[data-testid=reveal]');
+    await page.click('[data-testid=reveal-pinyin]');
     await page.waitForSelector('[data-testid=replay]');
-    assert.ok(await page.locator('[data-testid=answer] .pinyin').count() === 1, 'pinyin is part of the answer');
-    ok('the back shows pinyin and the replay button');
+    assert.equal(await page.locator('[data-testid=card-area] .pinyin').count(), 1, 'step 2 shows the pinyin');
+    assert.equal(await page.locator('[data-testid=meaning], [data-testid=grade-good]').count(), 0, 'but not the meaning or the grades');
+    const hanziTop = () => page.evaluate(() => document.querySelector('[data-testid=answer-hanzi]').getBoundingClientRect().top);
+    const topAtPinyin = await hanziTop();
+    await page.click('[data-testid=reveal]');
+    await page.waitForSelector('[data-testid=meaning]');
+    assert.equal(await hanziTop(), topAtPinyin, 'showing the meaning moves nothing');
+    ok('characters → pinyin and audio → meaning');
     assert.equal(await page.locator(FORBIDDEN).count(), 0, 'no duration / seek / progress UI');
     const audio = page.locator('audio');
     assert.equal(await audio.count(), 1, 'exactly one <audio> element');
@@ -214,6 +217,24 @@ async function main() {
     await page.check('[data-testid=hsk-2]');
     await page.click('[data-testid=hsk-add]');
     await toastText(page);
+    await page.goto(url + '#/study/listen');
+    await page.waitForSelector('[data-testid=replay]');
+    assert.equal(await page.locator('[data-testid=word-front], [data-testid=answer-hanzi]').count(), 0, 'nothing written on the front');
+    await page.click('[data-testid=reveal]');
+    await page.waitForSelector('[data-testid=answer] [data-testid=meaning]');
+    await page.click('[data-testid=grade-easy]');
+    await page.waitForFunction(() => /^1\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
+    const afterEar = (await page.evaluate(() => window.__clf.debug())).stats;
+    assert.equal(afterEar.listen.passed, 1);
+    ok('listening card: audio front, full back; passing it counts 1 by ear');
+    // Pass every other word by ear, so sentences have something to work with.
+    await page.evaluate(async () => {
+      const { state } = window.__clf.app;
+      for (const v of state.vocab.values()) {
+        const w = state.wordFor(v.s);
+        if (w && w.clips.length) await state.saveCard({ cardId: `listen:${w.id}`, kind: 'listen', ref: w.id, createdAt: 1, state: { status: 'review', interval: 9, ease: 2.5, reps: 2, lapses: 0, step: 0, lapseIvl: null, lastReview: Date.now(), due: Date.now() + 9 * 86400e3 } });
+      }
+    });
     await page.goto(url + '#/study/sentences');
     await page.waitForSelector('[data-testid=replay], [data-testid=summary]');
     if (await page.locator('[data-testid=summary]').count()) {
@@ -379,8 +400,7 @@ async function main() {
     await p2.check('[data-testid=hsk-1]');
     await p2.click('[data-testid=hsk-add]');
     await toastText(p2);
-    await p2.goto(url + '#/study/words');
-    await p2.click('[data-testid=reveal]');
+    await p2.goto(url + '#/study/listen');
     await p2.waitForSelector('[data-testid=replay].blocked');
     assert.doesNotMatch(await p2.textContent('[data-testid=replay]'), /Tap to play|Paused|failed/);
     assert.equal(await p2.getAttribute('[data-testid=replay]', 'aria-label'), 'Play audio');
@@ -409,14 +429,16 @@ async function main() {
     await p3.click('[data-testid=start-words]');
     const answer = async (g) => {
       const n = await p3.textContent('[data-testid=session-count]');
+      await p3.click('[data-testid=reveal-pinyin]');
       await p3.click('[data-testid=reveal]');
       await p3.click(`[data-testid=grade-${g}]`);
       await p3.waitForFunction((prev) => document.querySelector('[data-testid=session-count]').textContent !== prev, n);
     };
     await p3.waitForSelector('[data-testid=word-front]');
     await answer('good');
-    await p3.waitForSelector('[data-testid=reveal]');
+    await p3.waitForSelector('[data-testid=reveal-pinyin]');
     assert.equal((await p3.textContent('[data-testid=word-front]')).trim(), '高速公路');
+    await p3.click('[data-testid=reveal-pinyin]');
     await p3.click('[data-testid=reveal]');
     assert.equal(await p3.locator('[data-testid=replay]').count(), 0, 'no audio controls without a recording');
     ok('a word without a recording works the same, minus the audio');

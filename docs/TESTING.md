@@ -33,7 +33,7 @@ steps only work on the Pages URL or on localhost.
    - If a column is wrong, change it with the *Simplified / Traditional / Pinyin / Definition*
      dropdowns. The table should update straight away.
    - The report line shows how many words were found, any duplicates, and how many have no audio.
-4. Tap **Import N words**. A toast should say *Added N words · M have audio · K sentences unlocked*.
+4. Tap **Import N words**. A toast should say *Added N words · M have audio*.
 5. Import the same file again. It should add **0** words (imports are additive and idempotent).
 6. Optional: paste a few words into the text box (one per line, or copied from a spreadsheet)
    and import them the same way.
@@ -42,10 +42,11 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 4. Study words
 
-1. Home → **Words** tile → **Start**.
-2. Word cards show the **characters**, silently, with no audio controls. Tap **Show answer**: pinyin
-   (always shown) and meaning appear and the recording plays. The listening checks below are for
-   sentence cards, or for the back of a word card. A sentence clip should **play by itself** straight away. If the phone blocks autoplay, nothing
+1. Home → **Read words** tile → **Start**.
+2. **Read words**: the card shows the characters, silently. *Show pinyin* adds the pinyin and plays the
+   recording; *Show meaning* adds the definition and the grade buttons. **Hear words** and **Hear
+   sentences** start with audio only; use those for the listening checks below. The clip should
+   **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
 3. Check the front of the card. It must show **only** a round Play/Pause
    button, and one row with ↺, −2s and a 0.25× toggle. There must be **no** duration, timer, seek bar, progress line or waveform.
@@ -81,7 +82,7 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 5. Study sentences
 
-1. Home → **Sentences** → **Start**. The front shows only the audio controls; nothing gives
+1. Home → **Hear sentences** (unlocks as you pass words in Hear words) → **Start**. The front shows only the audio controls; nothing gives
    away the text.
 2. If the tile says 0 new and 0 due, go to Settings → *Unknown words allowed per sentence* → 1 or 2.
 3. Reveal the answer. The sentence is split into words, with each character's pinyin
