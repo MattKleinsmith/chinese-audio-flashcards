@@ -68,7 +68,7 @@ def main(picks_file: str) -> None:
         w = by.get(s)
         if w is None:
             e = dic[s]
-            w = by[s] = {"id": word_id(s), "s": s, "t": trad.get(s, s), "p": e["p"], "d": e["d"][:3], "hsk": 0, "clips": []}
+            w = by[s] = {"id": word_id(s), "s": s, "t": trad.get(s, s), "p": e["p"].lower(), "d": e["d"][:3], "hsk": 0, "clips": []}
             words.append(w)
         human = [c for c in w["clips"] if c["src"] not in synthetic]
         if src in synthetic and human:
