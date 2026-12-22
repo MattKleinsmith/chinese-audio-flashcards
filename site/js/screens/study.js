@@ -517,6 +517,7 @@ export function render(root, app, [mode]) {
     return [
       h('ul', { class: 'defs', 'data-testid': 'meaning' }, (defs.length ? defs.slice(0, 3) : ['No definition']).map((d) => h('li', {}, d))),
       w.hsk ? h('span', { class: 'badge' }, hskLabel(w.hsk)) : null,
+      clip && data.isSynthetic(clip) ? h('span', { class: 'muted small', 'data-testid': 'machine-voice' }, 'Machine voice') : null,
       item.kind === 'listen' ? unlockLine() : null,
       item.kind === 'word' && item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `Last missing word in ${plural(item.unlocks, 'sentence')}`) : null,
     ].filter(Boolean);

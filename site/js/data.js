@@ -86,6 +86,9 @@ export class DataBundle {
   /** All readings of a heteronym as [{ p, d }] (from dict.json), or null for single-reading words. */
   readings(s) { const e = this.dict[s]; return e && Array.isArray(e.r) && e.r.length > 1 ? e.r : null; }
 
+  /** True for a machine voice (manifest.sources[].synthetic). */
+  isSynthetic(clip) { return !!this.manifest?.sources?.some((x) => x.synthetic && x.id === clip.src); }
+
   /** Dictionary pinyin strings of a word (all readings), [] if it is not listed. */
   pinyinOf(s) {
     const all = this.dict[s]?.r;
