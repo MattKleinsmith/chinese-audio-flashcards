@@ -382,7 +382,7 @@ async function main() {
 
     step('6b. Vocab list: "No audio" filter lists words that have a reading but no clip');
     await page.goto(url + '#/import');
-    await page.fill('[data-testid=import-text]', '高速公路\n学习');
+    await page.fill('[data-testid=import-text]', '上市公司\n学习');
     await page.click('[data-testid=import-preview-btn]');
     await page.waitForSelector('[data-testid=import-confirm]');
     await page.click('[data-testid=import-confirm]');
@@ -390,11 +390,11 @@ async function main() {
     await page.goto(url + '#/vocab');
     await page.waitForSelector('[data-testid=vocab-row]');
     await page.click('[data-testid=filter-noaudio]');
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=vocab-row] .hz')].some((e) => e.textContent === '高速公路'));
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid=vocab-row] .hz')].some((e) => e.textContent === '上市公司'));
     const noAudioRows = await page.$$eval('[data-testid=vocab-row]', (els) => els.map((e) => ({ hz: e.querySelector('.hz').textContent, has: e.querySelector('.audio-flag').classList.contains('has'), py: e.querySelector('.pinyin')?.textContent || '' })));
     assert.ok(noAudioRows.length >= 1 && noAudioRows.every((r) => !r.has), 'only rows without audio');
     assert.ok(!noAudioRows.some((r) => r.hz === '学习'), '学习 (has audio) is filtered out');
-    assert.ok(noAudioRows.find((r) => r.hz === '高速公路').py.length > 0, 'no-audio row still shows a reading');
+    assert.ok(noAudioRows.find((r) => r.hz === '上市公司').py.length > 0, 'no-audio row still shows a reading');
     ok(`No audio filter: ${noAudioRows.length} rows, all without a clip, readings present`);
 
     step('7. Export backup');
@@ -406,7 +406,7 @@ async function main() {
     assert.match(download.suggestedFilename(), /^clf-backup-\d{8}\.json$/);
     const backupPath = await download.path();
     const backup = JSON.parse(readFileSync(backupPath, 'utf8'));
-    const expected = new Set([...words.filter(inHsk12).map((w) => w.s), '学习', '朋友', '图书馆', '高速公路']).size; // 高速公路 was imported in step 6b
+    const expected = new Set([...words.filter(inHsk12).map((w) => w.s), '学习', '朋友', '图书馆', '上市公司']).size; // 上市公司 was imported in step 6b
     assert.equal(backup.vocab.length, expected, `vocab length ${backup.vocab.length} = HSK1+2 ∪ imports (${expected})`);
     assert.ok(backup.vocab.length >= Math.min(150, expected));
     assert.ok(backup.reviews.length >= 2 && backup.cards.length >= 2);
@@ -457,7 +457,7 @@ async function main() {
     const day = 86400e3;
     const progress = { exportedAt: new Date().toISOString(), words: [
       { s: '学习', t: '學習', interval: 10, due: Date.now() - 2 * day },
-      { s: '高速公路', interval: 5, due: Date.now() - day }, // no recording
+      { s: '上市公司', interval: 5, due: Date.now() - day }, // no recording
       { s: '朋友', interval: 50, due: Date.now() + 20 * day },
       { s: '喜欢', known: 1 },
     ] };
@@ -481,7 +481,7 @@ async function main() {
     await p3.waitForSelector('[data-testid=word-front]');
     await answer('good');
     await p3.waitForSelector('[data-testid=reveal-pinyin]');
-    assert.equal((await p3.textContent('[data-testid=word-front]')).trim(), '高速公路');
+    assert.equal((await p3.textContent('[data-testid=word-front]')).trim(), '上市公司');
     await p3.click('[data-testid=reveal-pinyin]');
     await p3.click('[data-testid=reveal]');
     assert.equal(await p3.locator('[data-testid=replay]').count(), 0, 'no audio controls without a recording');

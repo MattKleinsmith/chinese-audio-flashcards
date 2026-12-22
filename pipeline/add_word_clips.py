@@ -29,10 +29,6 @@ SOURCES = {
     "aishell3-words": {
         "name": "AISHELL-3 (words cut from sentences)", "license": "Apache-2.0",
         "url": "https://www.openslr.org/93/", "synthetic": False, "tag": "a3w"},
-    "lingua-libre": {
-        "name": "Lingua Libre volunteers, via Wikimedia Commons", "license": "CC BY-SA 4.0",
-        "url": "https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-cmn",
-        "synthetic": False, "tag": "ll"},
     "kokoro": {
         "name": "Kokoro-82M v1.1-zh (machine voice)", "license": "Apache-2.0",
         "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh", "synthetic": True, "tag": "kk"},

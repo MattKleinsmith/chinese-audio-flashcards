@@ -138,6 +138,21 @@ Lines with non-Han characters, pinyin that is not a numeric-tone syllable, odd t
 fewer than 4 or more than 22 characters, and **erhua** lines (`点儿 dianr3` is one syllable for
 two characters, which would break `chars.length === cp.length === text.length`; ~2 % of lines).
 
+## Words audio-cmn lacks
+
+`add_word_clips.py picks.json` adds clips to the committed bundle; it is a separate step, so a full
+`build.py` run needs it again afterwards. The current picks came from:
+
+1. **audio-cmn syllables** (Chen Wang) for single-character words.
+2. **AISHELL-3**: words cut out of sentences. SenseVoice gives the token times, each cut moves to the
+   quietest point nearby (at least 13 dB below the speech), and the transcript's pinyin must match the
+   word. A clip is kept only if two recognisers (SenseVoice and Paraformer, via sherpa-onnx) both
+   hear exactly the word in it. At most 5 speakers per word.
+3. **Kokoro-82M v1.1-zh** (machine voice), only for words without a human clip, with the same check.
+
+Lingua Libre has about 2,600 more clips for words in the bundle, but upload.wikimedia.org refuses
+bulk downloads from cloud addresses.
+
 ## Full local build (not committed)
 
 Download the whole 19 GB tarball (`https://openslr.elda.org/resources/93/data_aishell3.tgz`,

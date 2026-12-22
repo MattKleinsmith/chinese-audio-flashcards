@@ -242,7 +242,7 @@ def validate(data_dir: Path) -> tuple[Report, dict, list, list]:
         if set(s) != SOURCE_KEYS:
             rep.err(f"manifest source keys {sorted(s)}")
     files = manifest.get("files", {})
-    if {k: v for k, v in files.items() if k != "dict"} != {"words": "words.json", "sentences": "sentences.json"}:
+    if {k: v for k, v in files.items() if k not in ("dict", "hsk")} != {"words": "words.json", "sentences": "sentences.json"}:
         rep.err(f"manifest files {files}")
     if "dict" in files:
         dp = data_dir / files["dict"]
