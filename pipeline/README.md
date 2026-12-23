@@ -147,7 +147,11 @@ two characters, which would break `chars.length === cp.length === text.length`; 
 2. **AISHELL-3**: words cut out of sentences. SenseVoice gives the token times, each cut moves to the
    quietest point nearby (at least 13 dB below the speech), and the transcript's pinyin must match the
    word. A clip is kept only if two recognisers (SenseVoice and Paraformer, via sherpa-onnx) both
-   hear exactly the word in it. At most 5 speakers per word.
+   hear exactly the word in it. At most 5 speakers per word. The quietest point can fall between a soft
+   first consonant (x, sh, f, h) and its vowel, and recognisers still understand the word without it, so
+   the start moves back over that consonant and a cut without an audible one is dropped, as are cuts
+   whose last syllable has no vowel of its own or that run faster than 0.2 s per syllable (unless it is
+   the word's only recording).
 3. **Kokoro-82M v1.1-zh** (machine voice), only for words without a human clip, with the same check.
 
 Lingua Libre (Wikimedia Commons) has about 2,600 more clips for words in the bundle.
