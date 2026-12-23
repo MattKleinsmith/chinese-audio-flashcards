@@ -8,6 +8,7 @@ import { loadData, DATA_DIR } from './data.js';
 import { importProgress } from './progress.js';
 import { installUpdater } from './update.js';
 import { installPullToRefresh } from './pull.js';
+import { installScreenFit } from './screen.js';
 import { createAppState } from './state.js';
 import { AudioPlayer, normaliseRate } from './audio.js';
 import { h, clear, toast, banner, dismissToast } from './util.js';
@@ -90,6 +91,7 @@ function showFatal(message) {
 }
 
 async function boot() {
+  installScreenFit();
   const db = await openDB();
   if (db.mode === 'memory') {
     banner('Storage is unavailable (private browsing?). Your progress will be lost when you close this tab.');

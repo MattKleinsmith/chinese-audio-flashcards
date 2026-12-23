@@ -4,6 +4,7 @@
 import { h, hskLabel, downloadJSON, ymd, readFileText, plural } from '../util.js';
 import { RATES, normaliseRate } from '../audio.js';
 import { reportedClips } from '../queue.js';
+import { screenReport } from '../screen.js';
 
 function toggle(app, key, label, hint) {
   const input = h('input', {
@@ -175,6 +176,7 @@ export function render(root, app) {
         h('dt', {}, 'Site version'), h('dd', { 'data-testid': 'site-version' }, siteVersionText()),
         h('dt', {}, 'Audio bundle built'), h('dd', {}, m.builtAt ? new Date(m.builtAt).toLocaleString() : 'unknown'),
         h('dt', {}, 'Bundle'), h('dd', {}, `${plural(data.words.length, 'word')} · ${plural(data.sentences.length, 'sentence')}`),
+        h('dt', {}, 'Screen'), h('dd', { 'data-testid': 'screen-report' }, screenReport()),
         h('dt', {}, 'Storage'), h('dd', {}, state.db.mode === 'idb' ? 'IndexedDB (this browser)' : 'Memory only — not saved')),
       h('div', { class: 'row gap wrap' },
         h('button', {

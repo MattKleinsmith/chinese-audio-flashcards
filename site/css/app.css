@@ -267,9 +267,9 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* ---- Study --------------------------------------------------------------------------------- */
 body[data-route="study"] main { max-width: 640px; }
-/* Pinned to the edges of the visible area, not sized with dvh: iOS can report a home-screen page
+/* Pinned to the edges of the visible area, not sized with dvh, and never taller than the physical screen (screen.js): iOS can report a home-screen page
    taller than the screen, which pushed the buttons at the bottom out of reach. */
-.study { position: fixed; inset: 0; width: 100%; max-width: 640px; margin: 0 auto; padding: 0; gap: 0; background: var(--bg); }
+.study { position: fixed; inset: 0; max-height: var(--app-max, none); width: 100%; max-width: 640px; margin: 0 auto; padding: 0; gap: 0; background: var(--bg); }
 .banner:not([hidden]) ~ main .study { position: static; flex: 1; height: 100dvh; } /* the storage warning sits above */
 .study-bar { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; min-height: 56px; }
 .mode-name { font-weight: 700; flex: 1; }
@@ -464,6 +464,9 @@ body[data-route="study"] main { max-width: 640px; }
 }
 .toast-action { background: transparent; border: 0; color: var(--accent); font: inherit; font-weight: 700; min-height: 40px; padding: 0 6px; cursor: pointer; }
 body[data-route="study"] .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+/* From the top, so that a wrong page height cannot hide it either. */
+.standalone .toast, .standalone body[data-route="study"] .toast { bottom: auto; top: min(100%, var(--app-max, 100%)); transform: translate(-50%, calc(-100% - 16px - env(safe-area-inset-bottom))); }
+.standalone body[data-route="study"] .toast { transform: translate(-50%, calc(-100% - 96px - env(safe-area-inset-bottom))); }
 
 /* Local data & activity screen */
 .kv { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; }

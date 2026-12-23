@@ -667,6 +667,19 @@ async function main() {
     assert.ok(await p7.evaluate(() => window.__same), 'a session is never reloaded without asking');
     ok('while studying, a pull checks for a new version and offers the reload');
     await ctx7.close();
+    // The page can be told a height taller than the phone (iOS 26): only the physical screen is right.
+    const ctx8 = await browser.newContext({ viewport: { width: 402, height: 980 }, screen: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    await ctx8.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const p8 = await ctx8.newPage();
+    p8.on('pageerror', (e) => errors.push(e.message));
+    await p8.goto(url + '#/study/words');
+    await p8.waitForSelector('.actions .btn');
+    const low = await p8.evaluate(() => Math.max(...[...document.querySelectorAll('.actions .btn')].map((b) => b.getBoundingClientRect().bottom)));
+    assert.ok(low <= 820, `buttons end at ${low}px, within the 820px that are visible`);
+    await p8.evaluate(() => window.__clf.app.toast('Test'));
+    assert.ok((await p8.locator('#toast').boundingBox()).y < 760, 'messages stay visible too');
+    ok('the study screen never exceeds the physical screen');
+    await ctx8.close();
 
     step('12. No progress file in the site → silent');
     const ctx4 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
