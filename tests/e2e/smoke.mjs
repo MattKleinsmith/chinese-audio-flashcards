@@ -511,6 +511,78 @@ async function main() {
     ok('reopening does not import again');
     await ctx3.close();
 
+    step('11a. Reading a word: report bad audio');
+    const once = (w) => words.filter((x) => x.s === w.s).length === 1;
+    const several = words.find((w) => w.clips.length >= 2 && once(w));
+    const single = words.find((w) => w.clips.length === 1 && once(w));
+    assert.ok(several && single, 'the data has a word with several recordings and one with a single recording');
+    const ctx6 = await browser.newContext({ viewport: { width: 375, height: 640 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const carried = { exportedAt: new Date().toISOString(), words: [
+      { s: several.s, interval: 10, due: Date.now() - 2 * day },
+      { s: single.s, interval: 10, due: Date.now() - day },
+    ] };
+    await ctx6.route('**/data/user/progress.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(carried) }));
+    await ctx6.addInitScript(() => { // which file each play() starts
+      window.__played = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { if (!this.src.startsWith('data:')) window.__played.push(this.src); return play.call(this); };
+    });
+    const p6 = await ctx6.newPage();
+    p6.on('pageerror', (e) => errors.push(e.message));
+    await p6.goto(url + '#/');
+    await toastText(p6);
+    await p6.click('[data-testid=start-words]');
+    await p6.waitForSelector('[data-testid=word-front]');
+    assert.equal((await p6.textContent('[data-testid=word-front]')).trim(), several.s);
+    const played = () => p6.evaluate(() => window.__played);
+    const suspended = () => p6.evaluate(() => [...window.__clf.app.state.suspendedClips]);
+    const report = async () => { await p6.waitForTimeout(750); await p6.click('[data-testid=report-audio]'); };
+    const fits = () => p6.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+    assert.equal(await p6.locator('[data-testid=report-audio]').count(), 0, 'no button before the pinyin');
+    await p6.click('[data-testid=menu]');
+    assert.ok(await p6.isVisible('[data-testid=menu-skip]') && !await p6.isVisible('[data-testid=menu-bad-audio]'), 'nor a menu entry: nothing was heard yet');
+    await p6.click('[data-testid=menu]');
+    await p6.click('[data-testid=reveal-pinyin]');
+    await p6.waitForSelector('[data-testid=report-audio]');
+    assert.ok((await p6.locator('[data-testid=report-audio]').boundingBox()).height >= 36, 'big enough to tap');
+    assert.ok(await fits(), 'no scrolling with the pinyin on a small phone');
+    await p6.click('[data-testid=menu]');
+    assert.ok(await p6.isVisible('[data-testid=menu-bad-audio]'), 'the menu entry is back');
+    await p6.click('[data-testid=menu]');
+    for (let n = 1; n < several.clips.length; n++) {
+      const before = await played();
+      assert.equal(before.length, n, 'one play per voice');
+      await report();
+      assert.match(await p6.textContent('#toast'), /Trying another voice/);
+      const after = await played();
+      assert.equal(after.length, n + 1, 'the next voice plays at once');
+      assert.ok(!before.includes(after[n]), 'and it is not one already reported');
+      assert.equal((await suspended()).length, n);
+      assert.equal(await p6.locator('[data-testid=reveal]').count(), 1, 'same card, same step');
+    }
+    await p6.click('[data-testid=report-audio]');
+    assert.equal((await suspended()).length, several.clips.length - 1, 'a double tap reports one voice');
+    await report();
+    assert.match(await p6.textContent('#toast'), /no other recording/);
+    assert.equal(await p6.locator('[data-testid=replay], [data-testid=transport], [data-testid=report-audio]').count(), 0, 'no voice left: no audio controls');
+    assert.equal((await p6.textContent('[data-testid=answer-hanzi]')).trim(), several.s, 'the card stays');
+    assert.equal((await played()).length, several.clips.length, 'nothing more is played');
+    ok(`${several.s}: each report plays the next of ${several.clips.length} voices, then the audio goes away`);
+    await p6.click('[data-testid=reveal]');
+    await p6.click('[data-testid=grade-good]');
+    await p6.waitForFunction((s) => document.querySelector('[data-testid=word-front]')?.textContent.trim() === s, single.s);
+    await p6.click('[data-testid=reveal-pinyin]');
+    await p6.click('[data-testid=reveal]');
+    assert.ok(await fits(), 'no scrolling on the back on a small phone');
+    await report();
+    assert.match(await p6.textContent('#toast'), /no other recording/);
+    assert.equal(await p6.locator('[data-testid=replay], [data-testid=transport], [data-testid=report-audio]').count(), 0);
+    assert.ok(await p6.isVisible('[data-testid=grade-good]') && await p6.isVisible('[data-testid=meaning]'), 'the back stays, ready to grade');
+    const logged = await p6.evaluate(() => window.__clf.debug());
+    assert.equal(logged.reviews, several.clips.length + 2, 'every report is logged');
+    ok(`${single.s}: reporting the only recording on the back removes the audio`);
+    await ctx6.close();
+
     step('11b. Update detection: changed ETag on foreground → reload offered / performed');
     const ctx5 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     let etag = '"v1"';

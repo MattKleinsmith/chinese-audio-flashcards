@@ -182,6 +182,19 @@ export function render(root, app, [mode]) {
   }
   paintSpeeds();
 
+  // Reading a word: under the transport row, wherever that is shown. A second tap straight after
+  // the first is a double tap, not a verdict on the next voice, which has not been heard yet.
+  let reportedAt = 0;
+  const badAudioBtn = h('button', {
+    class: 'report-audio', type: 'button', 'data-testid': 'report-audio',
+    onclick: (e) => {
+      e.stopPropagation();
+      if (Date.now() - reportedAt < 700) return;
+      reportedAt = Date.now();
+      reportBadAudio();
+    },
+  }, 'Report bad audio');
+
   const setAudioState = (st) => {
     if (isWords && st === 'ended') player.setRate(1); // the slow replay is over
     const playing = st === 'playing' || st === 'loading';
@@ -266,6 +279,8 @@ export function render(root, app, [mode]) {
 
   function renderCard() {
     paintUndo();
+    // Nothing to report on a word to read until its recording can be heard.
+    menu.querySelector('[data-testid=menu-bad-audio]').hidden = item.kind === 'word' && !audioReady();
     clear(cardArea); clear(actions);
     cardArea.classList.toggle('revealed', revealed);
     cardArea.classList.remove('reading');
@@ -292,7 +307,7 @@ export function render(root, app, [mode]) {
     cardArea.classList.add('reading');
     cardArea.append(
       ...wordHead(w, soundShown),
-      ...(audioReady() ? [replayBtn, transport] : []),
+      ...(audioReady() ? [replayBtn, transport, badAudioBtn] : []),
       ...(revealed ? wordMeaning(w) : []));
     if (revealed) { renderGrades(); return; }
     if (item.add && !soundShown) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
@@ -444,16 +459,23 @@ export function render(root, app, [mode]) {
   async function reportBadAudio() {
     if (!clip) { app.toast('This word has no recording'); return; }
     const key = clipKey(clip);
+    if (item.kind === 'word') { // still a card to read, with another voice or none
+      if (!audioReady()) return;
+      const saved = [
+        state.logReview({ cardId: item.cardId, ts: Date.now(), grade: 'bad-audio', elapsedMs: Date.now() - shownAt, clipId: key }),
+        state.suspendClip(key), // takes effect at once, so chooseClip cannot return this clip
+      ];
+      player.stop();
+      clip = chooseClip('word', content, card.state);
+      renderCard();
+      app.toast(clip ? 'Thanks. Trying another voice' : 'Thanks. This word has no other recording', { ms: 2500 });
+      playCurrent();
+      await Promise.all(saved);
+      return;
+    }
     await state.logReview({ cardId: item.cardId, ts: Date.now(), grade: 'bad-audio', elapsedMs: Date.now() - shownAt, clipId: key });
     await state.suspendClip(key);
     app.toast('Thanks — that clip won’t be played again');
-    if (item.kind === 'word') { // still a card to read, with another recording or none
-      player.stop();
-      clip = chooseClip('word', content, card.state);
-      if (clip) player.load(data.clipUrl(clip.file));
-      renderCard();
-      return;
-    }
     if (item.kind === 'sentence' || !(content.clips || []).some((c) => !state.suspendedClips.has(clipKey(c)))) removeLater(item.cardId);
     session.pos++;
     await showCard();
@@ -514,13 +536,17 @@ export function render(root, app, [mode]) {
 
   function wordMeaning(w) {
     const defs = glossList(w.d);
-    return [
-      h('ul', { class: 'defs', 'data-testid': 'meaning' }, (defs.length ? defs.slice(0, 3) : ['No definition']).map((d) => h('li', {}, d))),
+    const notes = [
       w.hsk ? h('span', { class: 'badge' }, hskLabel(w.hsk)) : null,
       clip && data.isSynthetic(clip) ? h('span', { class: 'muted small', 'data-testid': 'machine-voice' }, 'Machine voice') : null,
       item.kind === 'listen' ? unlockLine() : null,
-      item.kind === 'word' && item.unlocks ? h('p', { class: 'muted small', 'data-testid': 'unlocks' }, `Last missing word in ${plural(item.unlocks, 'sentence')}`) : null,
+      item.kind === 'word' && item.unlocks ? h('span', { class: 'muted small', 'data-testid': 'unlocks' }, `Last missing word in ${plural(item.unlocks, 'sentence')}`) : null,
     ].filter(Boolean);
+    return [
+      h('ul', { class: 'defs', 'data-testid': 'meaning' }, (defs.length ? defs.slice(0, 3) : ['No definition']).map((d) => h('li', {}, d))),
+      // One line when reading, where the audio controls sit above and height is short.
+      ...(item.kind === 'word' && notes.length ? [h('div', { class: 'word-notes' }, notes)] : notes),
+    ];
   }
 
   function wordBack(w) {

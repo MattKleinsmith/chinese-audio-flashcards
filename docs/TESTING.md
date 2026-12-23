@@ -77,6 +77,8 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 8. Tap ↶ in the top bar (or ≡ → *Undo last card*): the previous card comes back revealed with
    its audio, the grade is reverted and the counter steps back. Grade it again to continue.
 9. Try the ≡ menu: *Skip*, *Suspend card*, *Report bad audio*. Each one moves on to the next card.
+   In **Read words**, *Report bad audio* is also a button under the audio controls; there the card
+   stays and the next voice plays, or the audio controls go away if there is no other recording.
 9. Close the app completely, then reopen it. The Home counts should show the progress you made:
    cards graded Good are due again later today (10-minute step), and the new count drops.
 
