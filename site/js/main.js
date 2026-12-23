@@ -76,7 +76,7 @@ function route() {
     root.append(h('div', { class: 'screen' }, h('h2', {}, 'Something went wrong'), h('p', { class: 'muted' }, String(err.message || err)),
       h('a', { class: 'btn', href: '#/' }, 'Home')));
   }
-  window.scrollTo(0, 0);
+  root.scrollTop = 0; // <main> is what scrolls
 }
 
 function showFatal(message) {

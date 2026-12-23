@@ -11,8 +11,8 @@ export function pullDistance(dy) {
 
 /** True when nothing under the finger can still scroll up. */
 function atTop(el) {
-  for (let e = el; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) return false;
-  return window.scrollY <= 0;
+  for (let e = el; e; e = e.parentElement) if (e.scrollTop > 0) return false;
+  return true;
 }
 
 export function installPullToRefresh(onRefresh, { enabled = navigator.standalone === true } = {}) {
@@ -22,7 +22,7 @@ export function installPullToRefresh(onRefresh, { enabled = navigator.standalone
   el.setAttribute('aria-hidden', 'true');
   el.dataset.testid = 'pull';
   el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95L19 9.1M19 4.5v4.6h-4.6"/></svg>';
-  document.body.append(el);
+  document.getElementById('frame').append(el);
 
   let start = null; let dist = 0; let busy = false;
   const show = (d) => {

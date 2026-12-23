@@ -103,7 +103,7 @@ async function main() {
     assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-words', 'tile-listen', 'tile-sentences']);
     const size = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 640 });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'home fits a small phone without scrolling');
+    assert.ok(await page.evaluate(() => (document.getElementById('app').scrollHeight <= document.getElementById('app').clientHeight)), 'home fits a small phone without scrolling');
     await page.setViewportSize(size);
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.tile')].every((t) => {
       const r = t.getBoundingClientRect();
@@ -537,7 +537,7 @@ async function main() {
     const played = () => p6.evaluate(() => window.__played);
     const suspended = () => p6.evaluate(() => [...window.__clf.app.state.suspendedClips]);
     const report = async () => { await p6.waitForTimeout(750); await p6.click('[data-testid=report-audio]'); };
-    const fits = () => p6.evaluate(() => document.documentElement.scrollHeight <= innerHeight);
+    const fits = () => p6.evaluate(() => (document.getElementById('app').scrollHeight <= document.getElementById('app').clientHeight));
     assert.equal(await p6.locator('[data-testid=report-audio]').count(), 0, 'no button before the pinyin');
     await p6.click('[data-testid=menu]');
     assert.ok(await p6.isVisible('[data-testid=menu-skip]') && !await p6.isVisible('[data-testid=menu-bad-audio]'), 'nor a menu entry: nothing was heard yet');
@@ -641,11 +641,11 @@ async function main() {
     await pull(80);
     await p7.waitForTimeout(400);
     assert.ok(await p7.evaluate(() => window.__same), 'a short pull does nothing');
-    await p7.evaluate(() => window.scrollTo(0, 300));
+    await p7.evaluate(() => document.getElementById('app').scrollTo(0, 300));
     await pull(250);
     await p7.waitForTimeout(400);
     assert.ok(await p7.evaluate(() => window.__same), 'pulling while scrolled down only scrolls');
-    await p7.evaluate(() => window.scrollTo(0, 0));
+    await p7.evaluate(() => document.getElementById('app').scrollTo(0, 0));
     await pull(250);
     await p7.waitForFunction(() => !window.__same && window.__clf?.app);
     assert.match(await toastText(p7), /latest version/);
@@ -653,10 +653,6 @@ async function main() {
     await p7.goto(url + '#/study/words');
     await p7.waitForSelector('[data-testid=study]');
     assert.ok(await clearOfEdge('[data-testid=study-back]'), 'nor the back button while studying');
-    // iOS sometimes reports the page taller than the screen: the buttons must stay on it.
-    await p7.addStyleTag({ content: 'body { min-height: 920px !important; }' });
-    const reach = await p7.evaluate(() => [...document.querySelectorAll('.actions .btn')].map((b) => innerHeight - b.getBoundingClientRect().bottom));
-    assert.ok(reach.length && reach.every((d) => d >= 0), `bottom buttons on screen (${reach})`);
     await mark();
     await pull(250);
     assert.match(await toastText(p7), /latest version/);
@@ -667,19 +663,64 @@ async function main() {
     assert.ok(await p7.evaluate(() => window.__same), 'a session is never reloaded without asking');
     ok('while studying, a pull checks for a new version and offers the reload');
     await ctx7.close();
-    // The page can be told a height taller than the phone (iOS 26): only the physical screen is right.
-    const ctx8 = await browser.newContext({ viewport: { width: 402, height: 980 }, screen: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-    await ctx8.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
-    const p8 = await ctx8.newPage();
-    p8.on('pageerror', (e) => errors.push(e.message));
-    await p8.goto(url + '#/study/words');
-    await p8.waitForSelector('.actions .btn');
-    const low = await p8.evaluate(() => Math.max(...[...document.querySelectorAll('.actions .btn')].map((b) => b.getBoundingClientRect().bottom)));
-    assert.ok(low <= 820, `buttons end at ${low}px, within the 820px that are visible`);
-    await p8.evaluate(() => window.__clf.app.toast('Test'));
-    assert.ok((await p8.locator('#toast').boundingBox()).y < 760, 'messages stay visible too');
-    ok('the study screen never exceeds the physical screen');
-    await ctx8.close();
+
+    step('11d. Every control on every screen can be reached, whatever height the page is told');
+    for (const [label, viewport, screen, visible] of [
+      ['iPhone, page reported 160px too tall', { width: 402, height: 980 }, { width: 402, height: 874 }, 820],
+      ['small phone', { width: 375, height: 647 }, { width: 375, height: 667 }, 647],
+    ]) {
+      const ctx8 = await browser.newContext({ viewport, screen, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      await ctx8.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+      const known = { exportedAt: new Date().toISOString(), words: words.filter((w) => w.hsk === 1).slice(0, 40).map((w) => ({ s: w.s, interval: 10, due: Date.now() - day })) };
+      await ctx8.route('**/data/user/progress.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(known) }));
+      const p8 = await ctx8.newPage();
+      p8.on('pageerror', (e) => errors.push(e.message));
+      const reachable = async (where) => {
+        const r = await p8.evaluate((h) => {
+          const bad = []; let n = 0;
+          for (const el of document.querySelectorAll('button, a[href], select, textarea, input:not([type=file])')) {
+            if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || !el.getClientRects().length) continue;
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            const b = el.getBoundingClientRect(); n++;
+            if (b.top < -1 || (b.bottom > h + 1 && b.height < h) || b.left < 0 || b.right > innerWidth + 1) bad.push(`${el.dataset.testid || el.textContent.trim().slice(0, 20)} ${Math.round(b.top)}–${Math.round(b.bottom)}`);
+          }
+          const main = document.getElementById('app'); main.scrollTop = 1e6;
+          const end = main.lastElementChild.getBoundingClientRect().bottom;
+          if (end > h + 1) bad.push(`end of the page ${Math.round(end)}`);
+          main.scrollTop = 0;
+          return { n, bad, page: document.scrollingElement.scrollTop };
+        }, visible);
+        assert.deepEqual([r.bad, r.page], [[], 0], `${label}, ${where}: out of reach`);
+        return r.n;
+      };
+      let controls = 0;
+      for (const hash of ['', 'import', 'vocab', 'settings', 'activity']) {
+        await p8.goto(`${url}#/${hash}`);
+        await p8.waitForSelector('main > .screen');
+        controls += await reachable(hash || 'home');
+      }
+      for (const mode of ['words', 'listen', 'sentences']) {
+        await p8.goto(`${url}#/study/${mode}`);
+        await p8.waitForSelector('.actions .btn');
+        controls += await reachable(`${mode} front`);
+        if (mode === 'words') await p8.click('[data-testid=reveal-pinyin]');
+        if (mode === 'sentences' && !await p8.locator('[data-testid=reveal]').count()) continue;
+        await p8.click('[data-testid=reveal]');
+        controls += await reachable(`${mode} back`);
+        await p8.evaluate(() => window.__clf.app.toast('Test'));
+        const box = await p8.locator('#toast').boundingBox();
+        assert.ok(box.y + box.height <= visible, 'messages stay visible');
+        await p8.click('[data-testid=grade-good]');
+        await p8.waitForSelector('[data-testid^=reveal]');
+        await p8.click('[data-testid=study-back]');
+        await p8.waitForSelector('[data-testid=summary]');
+        controls += await reachable(`${mode} summary`);
+        await p8.click('[data-testid=study-home]');
+        await p8.waitForSelector('.tile');
+      }
+      ok(`${label}: ${controls} controls checked, all within the visible ${visible}px`);
+      await ctx8.close();
+    }
 
     step('12. No progress file in the site → silent');
     const ctx4 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });

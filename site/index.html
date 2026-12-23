@@ -30,6 +30,8 @@
 </head>
 <body>
   <div class="top-edge" aria-hidden="true"></div>
+  <!-- The whole app is inside this frame; see "App frame" in app.css. -->
+  <div class="frame" id="frame">
   <div id="banner" class="banner" role="alert" hidden></div>
   <header class="topbar" id="topbar">
     <a class="icon-btn" id="nav-back" href="#/" aria-label="Back to home" hidden>&#8592;</a>
@@ -58,6 +60,7 @@
     </div>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
   <!-- One <audio> element reused for the whole session (keeps mobile autoplay unlocked).
        HARD REQUIREMENT: never add the `controls` attribute and never render duration,
        elapsed time, a seek bar or a waveform anywhere. -->

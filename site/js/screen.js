@@ -1,8 +1,8 @@
 // screen.js — the height that is really visible in the iOS home-screen app.
 //
 // iOS 26 can give an installed web app a wrong page height (innerHeight, dvh and the box that
-// position: fixed uses), which put the study buttons below the bottom of the screen. The size of
-// the physical screen is always right, so it caps the study screen: see --app-max in app.css.
+// position: fixed uses), which put buttons below the bottom of the screen. The size of
+// the physical screen is always right, so it caps the app frame (.frame in app.css).
 
 /** Pure: most height the app can have, in px. topInset is env(safe-area-inset-top): when it is 0,
  *  the page starts under the status bar, which is about 54 px on phones with a notch or island. */
