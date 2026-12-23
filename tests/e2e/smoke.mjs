@@ -581,6 +581,17 @@ async function main() {
     const logged = await p6.evaluate(() => window.__clf.debug());
     assert.equal(logged.reviews, several.clips.length + 2, 'every report is logged');
     ok(`${single.s}: reporting the only recording on the back removes the audio`);
+    // Settings hands the reports over as text: they are stored in this browser only.
+    await p6.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true });
+    });
+    await p6.goto(url + '#/settings');
+    await p6.click('[data-testid=send-reports]');
+    const reportList = await p6.evaluate(() => window.__copied);
+    for (const id of await suspended()) assert.ok(reportList.includes(`(${id})`), `${id} is in the list to send`);
+    assert.ok(reportList.includes(several.s) && reportList.includes(single.s), 'with the words themselves');
+    ok('Settings: the list of reported clips can be sent or copied');
     await ctx6.close();
 
     step('11b. Update detection: changed ETag on foreground → reload offered / performed');

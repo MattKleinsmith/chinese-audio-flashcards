@@ -49,6 +49,15 @@ export function clipKey(clip) {
   return clip ? clip.id || clip.file : '';
 }
 
+/** Reported clips that are still in the data (a repaired clip gets a new id): [{ key, text }]. */
+export function reportedClips(suspended, words, sentences) {
+  if (!suspended.size) return [];
+  const out = [];
+  for (const w of words) for (const c of w.clips || []) if (suspended.has(clipKey(c))) out.push({ key: clipKey(c), text: w.s });
+  for (const s of sentences) if (s.clip && suspended.has(clipKey(s.clip))) out.push({ key: clipKey(s.clip), text: s.text });
+  return out;
+}
+
 // Per-array index cache so repeated calls on the same data do not rebuild maps.
 const wordIndexCache = new WeakMap();
 function wordIndex(words) {

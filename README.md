@@ -1,7 +1,7 @@
 # 听力卡 · Listening Cards
 
 Flashcards for Chinese that track reading and listening separately. The clips are recordings of
-**native speakers** (no TTS): single words, or short sentences built from words you already know, so
+**native speakers** (a machine voice only for the few words without a recording): single words, or short sentences built from words you already know, so
 you can do a few reps while waiting in line.
 
 **Live app:** https://mattkleinsmith.github.io/chinese-audio-flashcards/

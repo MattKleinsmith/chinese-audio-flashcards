@@ -3,6 +3,7 @@
 
 import { h, hskLabel, downloadJSON, ymd, readFileText, plural } from '../util.js';
 import { RATES, normaliseRate } from '../audio.js';
+import { reportedClips } from '../queue.js';
 
 function toggle(app, key, label, hint) {
   const input = h('input', {
@@ -46,6 +47,26 @@ function themeSelect() {
     },
   }, [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => h('option', { value: v, selected: v === current }, t)));
   return h('label', { class: 'setting', for: 'set-theme' }, h('span', {}, 'Theme'), sel);
+}
+
+/** Clips reported as bad, as text to send on: the reports themselves stay in this browser. */
+function reportedAudio(app) {
+  const list = reportedClips(app.state.suspendedClips, app.data.words, app.data.sentences);
+  if (!list.length) return null;
+  const text = `Bad audio in the flashcards app:\n${list.map((r) => `${r.text} (${r.key})`).join('\n')}`;
+  return h('section', { class: 'card', 'data-testid': 'reported-audio' },
+    h('h2', {}, 'Reported audio'),
+    h('p', { class: 'muted small' }, `${plural(list.length, 'clip')} no longer played on this device. Send the list to whoever maintains the app to have them fixed.`),
+    h('p', { lang: 'zh-Hans' }, [...new Set(list.map((r) => r.text))].join('、')),
+    h('button', {
+      class: 'btn primary', type: 'button', 'data-testid': 'send-reports',
+      onclick: async () => {
+        if (navigator.share) {
+          try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; }
+        }
+        try { await navigator.clipboard.writeText(text); app.toast('List copied'); } catch { app.toast('Could not copy the list'); }
+      },
+    }, navigator.share ? 'Send list' : 'Copy list'));
 }
 
 export function render(root, app) {
@@ -102,6 +123,8 @@ export function render(root, app) {
       select(app, 'dayStart', 'Day starts at', hours),
       themeSelect()),
 
+    reportedAudio(app),
+
     h('section', { class: 'card' },
       h('h2', {}, 'Backup'),
       h('p', { class: 'muted small' }, 'Everything lives in this browser only. Export a backup now and then, especially before clearing site data.'),
@@ -142,7 +165,7 @@ export function render(root, app) {
 
     h('section', { class: 'card about', 'data-testid': 'about' },
       h('h2', {}, 'About'),
-      h('p', {}, 'Listening Cards (听力卡): listening reps on the Chinese words you already know. Real human recordings, no TTS.'),
+      h('p', {}, 'Listening Cards (听力卡): listening reps on the Chinese words you already know. Real human recordings; the few words without one use a machine voice, marked on the card.'),
       h('h3', {}, 'Audio and data sources'),
       h('ul', { class: 'sources', 'data-testid': 'about-sources' }, sources,
         hasCedict ? null : h('li', {}, h('a', { href: 'https://www.mdbg.net/chinese/dictionary?page=cc-cedict', target: '_blank', rel: 'noopener' }, 'CC-CEDICT'), ' — CC BY-SA 4.0 · definitions')),
