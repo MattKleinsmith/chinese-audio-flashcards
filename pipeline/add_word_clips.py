@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +32,13 @@ SOURCES = {
     "aishell3-words": {
         "name": "AISHELL-3 (words cut from sentences)", "license": "Apache-2.0",
         "url": "https://www.openslr.org/93/", "synthetic": False, "tag": "a3w"},
+    # The speakers are added to the name in main(): CC BY-SA asks for credit.
+    "lingua-libre": {
+        "name": "Lingua Libre, via Wikimedia Commons", "license": "CC BY-SA 4.0",
+        "url": "https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-cmn", "synthetic": False, "tag": "ll"},
+    "lingua-libre-cc0": {
+        "name": "Lingua Libre, via Wikimedia Commons", "license": "CC0",
+        "url": "https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation-cmn", "synthetic": False, "tag": "ll"},
     "kokoro": {
         "name": "Kokoro-82M v1.1-zh (machine voice)", "license": "Apache-2.0",
         "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh", "synthetic": True, "tag": "kk"},
@@ -54,6 +62,14 @@ def prepare(pick: dict, tmp: Path) -> Path:
     subprocess.run([*base, "-loglevel", "error", "-y", "-af",
                     f"{span}highpass=f=60,volume={-3 - peak:.1f}dB{fades}", "-ac", "1", str(tmp)], check=True)
     return tmp
+
+
+def credit(src: str, words: list[dict]) -> str:
+    """The speakers of a volunteer source, most clips first."""
+    if not src.startswith("lingua-libre"):
+        return ""
+    n = Counter(c["speaker"] for w in words for c in w["clips"] if c["src"] == src)
+    return f" (speakers: {', '.join(k for k, _ in n.most_common())})"
 
 
 def main(picks_file: str) -> None:
@@ -102,7 +118,8 @@ def main(picks_file: str) -> None:
     words = [w for w in words if w["clips"]]
     used = {c["src"] for w in words for c in w["clips"]}
     manifest["sources"] = [x for x in manifest["sources"] if x["id"] not in SOURCES] + [
-        {"id": k, **{f: v[f] for f in ("name", "license", "url")}, "kind": "word", "synthetic": v["synthetic"]}
+        {"id": k, "name": v["name"] + credit(k, words), "license": v["license"], "url": v["url"], "kind": "word",
+         "synthetic": v["synthetic"]}
         for k, v in SOURCES.items() if k in used]
     manifest["counts"]["words"] = len(words)
     dump(DATA / "words.json", words)

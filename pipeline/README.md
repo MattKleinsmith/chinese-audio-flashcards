@@ -152,12 +152,14 @@ two characters, which would break `chars.length === cp.length === text.length`; 
    the start moves back over that consonant and a cut without an audible one is dropped, as are cuts
    whose last syllable has no vowel of its own or that run faster than 0.2 s per syllable (unless it is
    the word's only recording).
-3. **Kokoro-82M v1.1-zh** (machine voice), only for words without a human clip, with the same check.
-
-Lingua Libre (Wikimedia Commons) has about 2,600 more clips for words in the bundle.
-upload.wikimedia.org refuses bulk downloads from cloud addresses, so `fetch_commons.py` downloads
-the files in `commons_list.json` from a home connection, with the licence and author of each. Push
-the result to the branch `commons-audio`, not to `main`.
+3. **Lingua Libre** (Wikimedia Commons, CC BY-SA 4.0 and CC0): volunteers reading single words. A clip
+   is kept if both recognisers hear exactly the word, its first consonant is audible, it does not start
+   or end abruptly, and the word has the reading shown in the app. A word that has one loses its
+   AISHELL-3 cuts and machine voices. upload.wikimedia.org refuses bulk downloads from cloud
+   addresses, so `fetch_commons.py` downloads the files in `commons_list.json` from a home connection.
+   The originals, with the licence, author and source page of each, are on the branch `commons-audio`
+   (never merge it into `main`, which is the live app); clip ids `c_ll_<n>_…` refer to `n` in the list.
+4. **Kokoro-82M v1.1-zh** (machine voice), only for words without a human clip, with the same check.
 
 ## Full local build (not committed)
 
@@ -197,9 +199,6 @@ usable clips by `fucongcong`, the mainland/simplified speaker, are unlicensed). 
 
 - **AISHELL-1** (SLR33, Apache-2.0, 15.6 GB, 400 speakers) and **THCHS-30** (SLR18,
   Apache-2.0, 6.4 GB): more sentence voices; same streaming approach.
-- **Wikimedia Commons / Lingua Libre** (`Zh-<word>.ogg`, `LL-Q9192 (cmn)-…`, CC BY-SA): more
-  *word* voices. The Commons API rate-limits shared IPs (HTTP 429); needs a polite,
-  User-Agent-identified ≤ 1 req/s fetcher or the Commons dumps. Transcode Ogg → MP3 (iOS).
 - **Common Voice zh-CN** via Hugging Face (needs an access token; CC0).
 - **Forced alignment** with Montreal Forced Aligner (`mandarin_mfa`) to cut word clips out of
   AISHELL-3 sentences — multi-speaker word audio for words audio-cmn lacks (~576 HSK words).
@@ -225,5 +224,7 @@ usable clips by `fucongcong`, the mainland/simplified speaker, are unlicensed). 
 ## Licences of the generated data
 
 - Word audio: audio-cmn by Yue Tan (Shtooka project), **CC BY-SA 4.0** — attribution required.
+- Word audio: Lingua Libre volunteers via Wikimedia Commons, **CC BY-SA 4.0** and **CC0**; the speakers are
+  named in the manifest's source list (Settings → About).
 - Sentence audio and transcripts: AISHELL-3, Beijing Shell Shell Technology, **Apache-2.0**.
 - Definitions: CC-CEDICT, **CC BY-SA 4.0**.
