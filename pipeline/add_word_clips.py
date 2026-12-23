@@ -4,7 +4,9 @@
     python3 pipeline/add_word_clips.py picks.json
 
 picks.json is a list of {"w": word, "src": key of SOURCES, "speaker": id, "key": unique part of the
-clip id, "path": audio file, "a": start s, "b": end s} (a/b optional: cut that span).
+clip id, "path": audio file, "a": start s, "b": end s} (a/b optional: cut that span),
+or {"w": word, "drop": clip id} to remove a clip. A new cut of a clip needs a new "key": phones cache
+clips for good and remember reported ones by id.
 
 Real recordings come first: a machine voice is added only to a word without a human clip, and is
 dropped as soon as one is added. Running it again with the same picks changes nothing. How the
@@ -37,18 +39,20 @@ SOURCES = {
 
 def prepare(pick: dict, tmp: Path) -> Path:
     """Cut the span, fade its edges and level the volume (peak −3 dB)."""
-    span = []
+    span = ""
     fades = ""
     if "a" in pick:
         n = pick["b"] - pick["a"]
-        span = ["-ss", f"{pick['a']:.3f}", "-t", f"{n:.3f}"]
-        fades = f",afade=t=in:d=0.01,afade=t=out:st={max(0, n - 0.02):.3f}:d=0.02"
-    base = ["ffmpeg", "-hide_banner", "-nostdin", *span, "-i", pick["path"]]
-    log = subprocess.run([*base, "-af", "highpass=f=60,volumedetect", "-f", "null", "-"],
+        # Cut in the filter: "-ss" before an MP3 input lands up to 50 ms late, which cost words their
+        # first consonant. A cut is already tight, so it is padded instead of silence-trimmed.
+        span = f"atrim=start={pick['a']:.3f}:duration={n:.3f},asetpts=PTS-STARTPTS,"
+        fades = f",afade=t=in:d=0.01,afade=t=out:st={max(0, n - 0.02):.3f}:d=0.02,adelay=40:all=1,apad=pad_dur=0.08"
+    base = ["ffmpeg", "-hide_banner", "-nostdin", "-i", pick["path"]]
+    log = subprocess.run([*base, "-af", f"{span}highpass=f=60,volumedetect", "-f", "null", "-"],
                          capture_output=True, text=True, check=True).stderr
     peak = float(log.split("max_volume:")[1].split("dB")[0])
     subprocess.run([*base, "-loglevel", "error", "-y", "-af",
-                    f"highpass=f=60,volume={-3 - peak:.1f}dB{fades}", "-ac", "1", str(tmp)], check=True)
+                    f"{span}highpass=f=60,volume={-3 - peak:.1f}dB{fades}", "-ac", "1", str(tmp)], check=True)
     return tmp
 
 
@@ -61,23 +65,26 @@ def main(picks_file: str) -> None:
     trad = {w["s"]: w["t"] for w in json.loads((DATA / "user" / "progress.json").read_text(encoding="utf-8"))["words"] if w.get("t")}
     synthetic = {k for k, v in SOURCES.items() if v["synthetic"]}
     tmp = DATA / "clips" / "tmp.wav"
-    added = dropped = 0
+    added = dropped = removed = 0
     # Human picks first, so that a machine voice never lands on a word that also gets a human one.
-    for p in sorted(json.loads(Path(picks_file).read_text(encoding="utf-8")), key=lambda p: p["src"] in synthetic):
+    picks = json.loads(Path(picks_file).read_text(encoding="utf-8"))
+    gone = {p["drop"] for p in picks if "drop" in p}
+    for p in sorted((p for p in picks if "drop" not in p), key=lambda p: p["src"] in synthetic):
         s, src = p["w"], p["src"]
         w = by.get(s)
         if w is None:
             e = dic[s]
             w = by[s] = {"id": word_id(s), "s": s, "t": trad.get(s, s), "p": e["p"].lower(), "d": e["d"][:3], "hsk": 0, "clips": []}
             words.append(w)
-        human = [c for c in w["clips"] if c["src"] not in synthetic]
+        human = [c for c in w["clips"] if c["src"] not in synthetic and c["id"] not in gone]
         if src in synthetic and human:
             continue
         cid = f"c_{SOURCES[src]['tag']}_{p['key']}_{hex_cps(s)}"
         if any(c["id"] == cid for c in w["clips"]):
             continue
         rel = f"clips/words/{cid}.mp3"
-        ms = encode_mp3(prepare(p, tmp), DATA / rel, rate_hz=WORD_RATE_HZ, kbps=WORD_KBPS)
+        ms = encode_mp3(prepare(p, tmp), DATA / rel, rate_hz=WORD_RATE_HZ, kbps=WORD_KBPS,
+                        trim_silence="a" not in p)
         w["clips"].append({"id": cid, "src": src, "file": rel, "ms": ms, "speaker": p["speaker"]})
         added += 1
         if src not in synthetic:
@@ -85,6 +92,12 @@ def main(picks_file: str) -> None:
                 (DATA / c["file"]).unlink(missing_ok=True)
                 w["clips"].remove(c)
                 dropped += 1
+    # Drops come last, so that replacing a word's only clip keeps the word.
+    for p in (p for p in picks if "drop" in p):
+        for c in [c for c in by[p["w"]]["clips"] if c["id"] == p["drop"]]:
+            (DATA / c["file"]).unlink(missing_ok=True)
+            by[p["w"]]["clips"].remove(c)
+            removed += 1
     tmp.unlink(missing_ok=True)
     words = [w for w in words if w["clips"]]
     used = {c["src"] for w in words for c in w["clips"]}
@@ -94,7 +107,7 @@ def main(picks_file: str) -> None:
     manifest["counts"]["words"] = len(words)
     dump(DATA / "words.json", words)
     dump(DATA / "manifest.json", manifest)
-    print(f"added {added} clips, dropped {dropped} machine clips; {len(words)} words")
+    print(f"added {added} clips, dropped {dropped} machine clips, removed {removed}; {len(words)} words")
 
 
 if __name__ == "__main__":
