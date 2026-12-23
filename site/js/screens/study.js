@@ -107,7 +107,11 @@ export function render(root, app, [mode]) {
   const undoBtn = h('button', {
     class: 'icon-btn undo', type: 'button', 'data-testid': 'undo', 'aria-label': 'Undo: go back to the previous card', title: 'Undo', disabled: true,
     onclick: () => undo(),
-  }, '↶');
+  });
+  // Drawn, not typed: iOS has no proper glyph for ↶.
+  const UNDO_ICON = '<svg class="undo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></svg>';
+  undoBtn.innerHTML = UNDO_ICON;
+  const undoIcon = () => { const s = h('span', {}); s.innerHTML = UNDO_ICON; return s; };
   const paintUndo = () => { undoBtn.disabled = history.length === 0; };
 
   const bar = h('div', { class: 'study-bar' },
@@ -680,7 +684,7 @@ export function render(root, app, [mode]) {
     }
     const moreLabel = nextBatch().extra ? 'Study extra new cards' : 'Study more';
     actions.append(h('div', { class: 'row gap' },
-      history.length ? h('button', { class: 'btn grow', type: 'button', 'data-testid': 'summary-undo', 'aria-label': 'Undo last card', onclick: () => undo() }, '↶ Last card') : null,
+      history.length ? h('button', { class: 'btn grow', type: 'button', 'data-testid': 'summary-undo', 'aria-label': 'Undo last card', onclick: () => undo() }, undoIcon(), ' Last card') : null,
       h('button', {
         class: 'btn primary grow', type: 'button', 'data-testid': 'study-more', 'aria-label': moreLabel,
         onclick: () => {

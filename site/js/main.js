@@ -7,6 +7,7 @@ import { openDB, getMeta, setMeta } from './db.js';
 import { loadData, DATA_DIR } from './data.js';
 import { importProgress } from './progress.js';
 import { installUpdater } from './update.js';
+import { installPullToRefresh } from './pull.js';
 import { createAppState } from './state.js';
 import { AudioPlayer, normaliseRate } from './audio.js';
 import { h, clear, toast, banner, dismissToast } from './util.js';
@@ -127,6 +128,7 @@ async function boot() {
 
   // Keep home-screen installs fresh (see update.js): re-check the site version on foreground.
   installUpdater(app, { toast });
+  installPullToRefresh(() => app.refresh());
 
   // Ask the browser not to evict our IndexedDB/cache under storage pressure (best effort; iOS
   // grants it for installed home-screen apps, Chrome/Firefox for engaged or installed sites).

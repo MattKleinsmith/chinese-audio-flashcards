@@ -179,11 +179,7 @@ export function render(root, app) {
       h('div', { class: 'row gap wrap' },
         h('button', {
           class: 'btn', type: 'button', 'data-testid': 'reload-app', 'aria-label': 'Reload the app to get the latest version',
-          onclick: async () => {
-            app.toast('Reloading…', { ms: 1500 });
-            try { const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); } catch { /* ignore */ }
-            setTimeout(() => location.reload(), 300);
-          },
+          onclick: () => { app.toast('Reloading…', { ms: 1500 }); app.refresh(); },
         }, 'Reload app'),
         h('button', {
           class: 'btn', type: 'button', 'data-testid': 'check-update', 'aria-label': 'Check for a new version',
@@ -192,7 +188,7 @@ export function render(root, app) {
             app.toast(r.status === 'changed' ? 'New version found' : r.status === 'offline' ? 'Could not reach the site' : 'You have the latest version');
           },
         }, 'Check for updates')),
-      h('p', { class: 'muted small' }, 'A home-screen app resumes where it left off and may keep an old version for a while. The app checks for a new version each time it comes to the foreground and reloads when you are not mid-session.'),
+      h('p', { class: 'muted small' }, 'A home-screen app resumes where it left off and may keep an old version for a while. The app checks for a new version each time it comes to the foreground and reloads when you are not mid-session. In the home-screen app you can also pull down to refresh.'),
       h('p', { class: 'small' }, h('a', { href: 'https://github.com/mattkleinsmith/chinese-audio-flashcards', target: '_blank', rel: 'noopener' }, 'Source code on GitHub')))));
 }
 

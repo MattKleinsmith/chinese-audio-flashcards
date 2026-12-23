@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { versionChanged, safeToAutoReload } from '../../site/js/update.js';
+import { pullDistance } from '../../site/js/pull.js';
+
+test('pullDistance follows the finger with resistance, never upwards, and stops', () => {
+  assert.deepEqual([-20, 0, 100, 1000].map(pullDistance), [0, 0, 50, 110]);
+});
 
 test('versionChanged', () => {
   assert.equal(versionChanged('"a"', '"b"'), true);

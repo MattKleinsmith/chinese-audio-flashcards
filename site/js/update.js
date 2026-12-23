@@ -11,6 +11,7 @@
 // Both are best effort and never throw.
 
 const CHECK_THROTTLE_MS = 60 * 1000;
+const REFRESHED = 'clf-refreshed';
 
 /** Pure: given the current and previous version tags, is a reload needed? Unit-tested. */
 export function versionChanged(prev, next) {
@@ -70,6 +71,33 @@ export function installUpdater(app, { toast, url = './index.html' } = {}) {
       hadController = true;
     });
   }
+
+  /** Asked for by the user (pull to refresh, Settings): reload with the latest version. While
+   *  studying it only checks, and offers the reload, because reloading would end the session. */
+  app.refresh = async () => {
+    if (!safeToAutoReload(location.hash)) {
+      const r = await check(true);
+      if (r.status !== 'changed') toast?.(r.status === 'offline' ? 'Could not reach the site' : 'You have the latest version');
+      return;
+    }
+    if (!await headVersion(url)) { toast?.('Could not reach the site'); return; }
+    pending = true; // this reload covers any update found meanwhile
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+      const w = reg?.installing || reg?.waiting;
+      if (w) await new Promise((done) => { // else the reload would still get the old files
+        w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') done(); });
+        setTimeout(done, 15000);
+      });
+    } catch { /* reload anyway */ }
+    try { sessionStorage.setItem(REFRESHED, '1'); } catch { /* ignore */ }
+    reloadNow();
+    await new Promise((r) => setTimeout(r, 3000)); // keeps the spinner until the page goes
+  };
+  try {
+    if (sessionStorage.getItem(REFRESHED)) { sessionStorage.removeItem(REFRESHED); toast?.('You have the latest version'); }
+  } catch { /* ignore */ }
 
   app.checkForUpdate = () => check(true);
   app.siteVersion = () => known;
