@@ -625,6 +625,11 @@ async function main() {
     await p7.goto(url + '#/settings');
     await p7.waitForFunction(() => window.__clf?.app?.siteVersion?.());
     const cdp = await ctx7.newCDPSession(p7);
+    const clearOfEdge = (sel) => p7.evaluate((q) => {
+      const edge = document.querySelector('.top-edge').getBoundingClientRect(); const b = document.querySelector(q).getBoundingClientRect();
+      return edge.height >= 12 && b.top >= edge.bottom;
+    }, sel);
+    assert.ok(await clearOfEdge('#nav-back'), 'the solid strip at the top does not cover the top bar buttons');
     const pull = async (dy) => {
       const at = (y) => [{ x: 200, y }];
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(200) });
@@ -647,6 +652,7 @@ async function main() {
     ok('a full pull at the top reloads the app and says it is up to date');
     await p7.goto(url + '#/study/words');
     await p7.waitForSelector('[data-testid=study]');
+    assert.ok(await clearOfEdge('[data-testid=study-back]'), 'nor the back button while studying');
     await mark();
     await pull(250);
     assert.match(await toastText(p7), /latest version/);

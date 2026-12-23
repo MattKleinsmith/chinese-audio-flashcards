@@ -108,8 +108,8 @@ h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 /* iOS 26 fades and blurs the top of a home-screen app unless a solid fixed element touches the
    top edge. This strip is that element; it has the page's colour, so it is not visible. */
 .top-edge { display: none; }
-@media (display-mode: standalone) {
-  .top-edge { display: block; position: fixed; top: 0; left: 0; right: 0; height: max(12px, env(safe-area-inset-top)); background: var(--bg); z-index: 11; }
+.standalone .top-edge {
+  display: block; position: fixed; top: 0; left: 0; right: 0; height: max(12px, env(safe-area-inset-top)); background: var(--bg); z-index: 11;
 }
 
 /* Pull to refresh (pull.js, home-screen app on iOS only). */
@@ -147,7 +147,9 @@ body[data-route="study"] .topbar { display: none; }
   border: 0; border-radius: 12px; background: transparent; color: var(--fg);
   font-size: 1.35rem; text-decoration: none; cursor: pointer;
 }
-.icon-btn:hover { background: var(--surface-2); }
+/* Touch screens keep :hover after a tap, so there the highlight only shows while pressed. */
+@media (hover: hover) { .icon-btn:hover { background: var(--surface-2); } }
+.icon-btn:active { background: var(--surface-2); }
 .icon-btn.small { min-width: 40px; min-height: 40px; font-size: 1rem; }
 
 /* ---- Layout -------------------------------------------------------------------------------- */
@@ -491,3 +493,6 @@ ul.log .grade-easy { color: var(--g-easy); font-weight: 700; }
 .hint-more { color: var(--muted); font-size: 1.2rem; padding: 0 2px 6px; }
 .hint-btn:disabled { opacity: 0.5; cursor: default; }
 .hint-tip { margin: -4px 0 0; }
+
+/* Keep the bars' buttons clear of .top-edge, which would cut off the top of their highlight. */
+.standalone .topbar, .standalone .study-bar { padding-top: max(12px, calc(env(safe-area-inset-top) + 4px)); padding-bottom: 0; }

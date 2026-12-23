@@ -22,6 +22,8 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/app.css">
   <script>
+    // Opened from the home screen: see .top-edge in app.css.
+    if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('standalone');
     // Apply the saved theme before first paint (localStorage holds only theme + last mode).
     try { var t = localStorage.getItem('clf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
