@@ -267,7 +267,10 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* ---- Study --------------------------------------------------------------------------------- */
 body[data-route="study"] main { max-width: 640px; }
-.study { flex: 1; padding: 0; gap: 0; height: 100vh; height: 100dvh; }
+/* Pinned to the edges of the visible area, not sized with dvh: iOS can report a home-screen page
+   taller than the screen, which pushed the buttons at the bottom out of reach. */
+.study { position: fixed; inset: 0; width: 100%; max-width: 640px; margin: 0 auto; padding: 0; gap: 0; background: var(--bg); }
+.banner:not([hidden]) ~ main .study { position: static; flex: 1; height: 100dvh; } /* the storage warning sits above */
 .study-bar { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; min-height: 56px; }
 .mode-name { font-weight: 700; flex: 1; }
 .session-count { font-variant-numeric: tabular-nums; color: var(--muted); padding: 0 6px; }

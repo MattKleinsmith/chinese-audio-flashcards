@@ -653,6 +653,10 @@ async function main() {
     await p7.goto(url + '#/study/words');
     await p7.waitForSelector('[data-testid=study]');
     assert.ok(await clearOfEdge('[data-testid=study-back]'), 'nor the back button while studying');
+    // iOS sometimes reports the page taller than the screen: the buttons must stay on it.
+    await p7.addStyleTag({ content: 'body { min-height: 920px !important; }' });
+    const reach = await p7.evaluate(() => [...document.querySelectorAll('.actions .btn')].map((b) => innerHeight - b.getBoundingClientRect().bottom));
+    assert.ok(reach.length && reach.every((d) => d >= 0), `bottom buttons on screen (${reach})`);
     await mark();
     await pull(250);
     assert.match(await toastText(p7), /latest version/);
