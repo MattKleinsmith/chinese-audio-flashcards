@@ -29,8 +29,7 @@ export function render(root, app) {
   const totals = {
     words: { done: stats.wordsRead, total: state.vocab.size, label: 'passed by sight', testid: 'stat-sight' },
     listen: { done: stats.listen.passed, total: stats.listen.total, label: 'passed by ear', testid: 'stat-listen' },
-    sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences',
-      note: stats.sentencesUnlocked ? null : 'Pass words in Hear words to unlock the first ones' },
+    sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences' },
   };
 
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
@@ -48,20 +47,20 @@ export function render(root, app) {
             // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
             onclick: () => { app.player.unlock(); app.navigate(`#/study/${m.id}`); },
           }, m.label)),
-          h('p', { class: 'counts' },
+          // Sentences only show how many are unlocked.
+          m.id === 'sentences' ? null : h('p', { class: 'counts' },
             h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), c.waiting ? ' due, then ' : ' due · ',
             h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new || c.waiting || 0)), ' new',
             c.newLevels?.length ? ` (${hskLevels(c.newLevels)})` : null)),
-        h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty ? h('span', { class: 'small' }, 'Extra') : null, '›')),
+        h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty && m.id !== 'sentences' ? h('span', { class: 'small' }, 'Extra') : null, '›')),
       progress(totals[m.id])));
   }
   screen.append(tiles);
 }
 
 /** How far along a mode is overall: "745/746 passed by sight" over a thin bar. */
-function progress({ done, total, label, testid, note }) {
+function progress({ done, total, label, testid }) {
   return h('div', { class: 'progress' },
     h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done}/${total}`), ` ${label}`),
-    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })),
-    note ? h('p', { class: 'muted small' }, note) : null);
+    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })));
 }

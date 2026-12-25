@@ -117,6 +117,7 @@ async function main() {
     await page.waitForSelector('[data-testid=tile-words]');
     assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/[1-9]\d*$/, 'listening starts from zero');
     assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
+    assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Hear sentences›0\/\d+ unlocked$/, 'the sentences card only shows how many are unlocked');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));
     assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);
