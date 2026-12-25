@@ -49,8 +49,8 @@ per day* (default 20), starting with those that complete a sentence you can alre
 without a recording cannot be tested by ear, so sentences count them as known once they are in your
 vocab.
 
-The home page shows how far along each mode is: HSK words passed by sight out of the whole syllabus
-(levels 1 to 9; words outside it are shown as *extra*), words passed by ear out of those passed by sight,
+The home page shows how far along each mode is: words passed by sight out of the size of the whole
+HSK syllabus (levels 1 to 9; words you know outside it count too), with each level underneath, words passed by ear out of those passed by sight,
 and sentences unlocked out of all sentences.
 
 ### Tones that change in speech

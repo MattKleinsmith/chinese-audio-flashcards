@@ -36,7 +36,7 @@ export function render(root, app) {
 
   const stats = state.stats();
   const totals = {
-    words: { done: stats.hsk.read, total: stats.hsk.total, extra: stats.hsk.extra, label: 'HSK words', testid: 'stat-sight' },
+    words: { done: stats.hsk.read + stats.hsk.extra, total: stats.hsk.total, label: 'words passed by sight', testid: 'stat-sight' },
     listen: { done: stats.listen.passed, total: stats.listen.total, label: 'sight words passed by ear', testid: 'stat-listen' },
     sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences' },
   };
@@ -81,11 +81,9 @@ function levelBars(levels) {
   }));
 }
 
-/** How far along a mode is overall: "597/10,902 HSK words + 148 extra" over a thin bar. */
-function progress({ done, total, extra = 0, label, testid }) {
-  const width = (n) => `width:${total ? (100 * n) / total : 0}%`;
+/** How far along a mode is overall: "745/10,902 words passed by sight" over a thin bar. */
+function progress({ done, total, label, testid }) {
   return h('div', { class: 'progress' },
-    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done.toLocaleString('en')}/${total.toLocaleString('en')}`), ` ${label}`,
-      extra ? [' + ', h('strong', { 'data-testid': `${testid}-extra` }, extra.toLocaleString('en')), ' extra'] : null),
-    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: width(done) }), extra ? h('span', { class: 'extra', style: width(extra) }) : null));
+    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done.toLocaleString('en')}/${total.toLocaleString('en')}`), ` ${label}`),
+    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })));
 }
