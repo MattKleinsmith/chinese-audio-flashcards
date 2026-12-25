@@ -14,7 +14,7 @@ import { getMeta } from '../db.js';
 import { CLIP_CACHE } from '../audio.js';
 import { MODES } from './home.js';
 
-const CARD_PREFIX = { words: 'word:', listen: 'listen:', sentences: 'sentence:' };
+const CARD_PREFIX = { listen: 'listen:', sentences: 'sentence:' };
 
 const fmtBytes = (n) => (n == null ? '?' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
@@ -112,7 +112,7 @@ export function render(root, app) {
     // ---- 1. Activity ----------------------------------------------------------------------
     const todayText = (t) => (t.reviews ? `${plural(t.reviews, 'review')} · ${plural(t.cards, 'card')} · ${t.again} again` : 'none');
     activity.append(h('h3', {}, 'Today'), ...MODES.map((m) => {
-      const mine = reviews.filter((r) => typeof r?.cardId === 'string' && r.cardId.startsWith(CARD_PREFIX[m.id]));
+      const mine = reviews.filter((r) => r?.cardId?.startsWith?.(CARD_PREFIX[m.id]));
       return row(m.label, todayText(summariseReviews(mine, { dayStart: state.settings.dayStart, days: 1 }).today), `today-${m.id}`);
     }), row('Total', todayText(sum.today), 'ls-today'));
     const table = h('table', { class: 'plain', 'data-testid': 'ls-days' },

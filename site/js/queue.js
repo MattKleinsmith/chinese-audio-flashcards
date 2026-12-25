@@ -5,20 +5,19 @@
 // buildQueue(input) → [{ cardId, kind, ref, add?, unlocks? }]
 //   add: { s, t?, p? } marks a brand-new word that joins the vocab when it is first graded
 //   unlocks: how many sentences that word makes comprehensible
-// queueStats(input) → { words: {due,new,waiting}, listen: {due,new,waiting,passed,total},
-//                       sentences: {due,new}, hsk: {read,total,levels,extra}, sentencesUnlocked, sentencesTotal }
-// `listen.total` is what there is to catch up with: words passed by sight that have a recording.
-// `hsk` counts the whole syllabus (hskLevels), and which of it has been passed by sight;
-// `extra` is the words passed by sight that are not in it.
-// `newLevels` in words lists the HSK levels of the next new words (0 = not in HSK), lowest first.
+// queueStats(input) → { listen: {due,new,waiting,passed}, sentences: {due,new}, words: {ear,sight,total,levels},
+//                       sentencesUnlocked, sentencesTotal }
+// `words` is how far along the vocabulary is, in all and per level ({ level, ear, sight, total },
+// lowest first; level 0 = extra words, outside HSK): passed by ear, passed by sight only, out of all.
 //
-// Three independent modes:
-//   words      see a word     cards `word:<id>`      every vocab word, plus new words to learn
-//   listen     hear a word    cards `listen:<id>`    vocab words with a recording; starts from zero
-//   sentences  hear a sentence  `sentence:<id>`      sentences made of words passed in `listen`
+// Two modes:
+//   listen     hear a word      cards `listen:<id>`     words known by sight first, then new HSK words
+//   sentences  hear a sentence  cards `sentence:<id>`   sentences made of words passed in `listen`
+// Cards `word:<id>` hold what is known by sight (carried over from Hack Chinese, or passed when the
+// app still had a reading mode). They are not studied any more; they decide which words come first.
 //
 // input = {
-//   mode: 'words' | 'listen' | 'sentences',
+//   mode: 'listen' | 'sentences',
 //   vocab: Map<s, entry> | Array<entry> | Set<string>   (iteration order = insertion order)
 //   words: Array<word>          words.json
 //   sentences: Array<sentence>  sentences.json
@@ -126,9 +125,9 @@ export function isSentenceUnlocked(sentence, vocabSet, threshold = 0, anchors = 
 
 /**
  * Choose up to `count` words to introduce, one at a time. Two orders:
- *   byLevel   (new words to read) finish each HSK level before the next. Every word of the level
+ *   byLevel   (words not known at all) finish each HSK level before the next. Every word of the level
  *             counts, in a sentence or not; within it, those that unlock a sentence come first.
- *   otherwise (words to hear) only words that unlock a sentence, or bring one closest; among
+ *   otherwise (words known by sight) only words that unlock a sentence, or bring one closest; among
  *             equals, the lowest HSK level first.
  * Ties go to the word that unlocks the most sentences. Each pick counts as known for the next one,
  * so a batch can build towards a sentence together.
@@ -200,15 +199,17 @@ function candidates(input) {
   const resolve = (s, t) => lookupWord(words, s, t) || (input.lookup ? input.lookup(s, t) : undefined);
   const hasClip = (w) => (w.clips || []).some((c) => !suspendedClips.has(clipKey(c)));
 
-  // 1. Word cards. Reading: every vocab word, except those marked known elsewhere. Listening: every
-  //    vocab word with a usable recording, once it is past its first reading steps.
-  const wordCands = []; const listenCands = [];
+  // 1. Words: every vocab word with a usable recording.
+  const listenCands = [];
   const seenWords = new Set();
   // Words known by ear, for sentences. A word that cannot be tested by ear (no recording, or its
   // listening card is suspended) counts as soon as it is in the vocab, or its sentences would stay
   // locked forever; `heard` holds only the words really passed.
   const earSet = new Set(); const heard = new Set();
-  let listenTotal = 0; let extraRead = 0; const hskRead = new Map(); // level → words read
+  const sight = new Set(); // word ids passed by sight
+  const progress = new Map(); // level → { ear, sight, total }
+  const at = (level) => progress.get(level) || progress.set(level, { level, ear: 0, sight: 0, total: 0 }).get(level);
+  for (const level of (input.hskLevels || new Map()).values()) at(level).total++;
   vocabList.forEach((v, order) => {
     const w = resolve(v.s, v.t);
     const listenCard = w && cards.get(`listen:${w.id}`);
@@ -218,13 +219,12 @@ function candidates(input) {
     if (!w || seenWords.has(w.id)) return;
     seenWords.add(w.id);
     const read = !!v.known || passed(cards.get(`word:${w.id}`));
-    if (read) { const level = input.hskLevels?.get(v.s); if (level) hskRead.set(level, (hskRead.get(level) || 0) + 1); else extraRead++; }
-    const cand = { ref: w.id, word: w, order, addedAt: v.addedAt || 0 };
-    if (!v.known) wordCands.push({ ...cand, cardId: `word:${w.id}`, kind: 'word' });
-    if (!testable) return;
-    if (read || heard.has(v.s)) listenTotal++;
-    const reading = cards.get(`word:${w.id}`);
-    if (v.known || !reading || passed(reading) || !isNew(listenCard)) listenCands.push({ ...cand, s: v.s, cardId: `listen:${w.id}`, kind: 'listen' });
+    if (read) sight.add(w.id);
+    const level = input.hskLevels?.get(v.s) || 0;
+    if (!level) at(0).total++;
+    if (passed(listenCard)) at(level).ear++;
+    else if (read) at(level).sight++;
+    if (testable) listenCands.push({ ref: w.id, word: w, read, order, addedAt: v.addedAt || 0, s: v.s, cardId: `listen:${w.id}`, kind: 'listen' });
   });
 
   // 2. Sentence cards: every word known by ear (up to `threshold` misses), at least one of them tested.
@@ -232,7 +232,7 @@ function candidates(input) {
   const sentCands = goodSentences.filter((s) => isSentenceUnlocked(s, earSet, settings.threshold, heard))
     .map((s) => ({ cardId: `sentence:${s.id}`, kind: 'sentence', ref: s.id, sentence: s }));
 
-  return { settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences, earSet, heard, listenTotal, hskRead, extraRead };
+  return { settings, words, cards, vocabSet, resolve, hasClip, listenCands, sentCands, goodSentences, earSet, heard, sight, progress };
 }
 
 /** Sentences unlocked now, out of all: { unlocked, total }. `cards` overrides input.cards. */
@@ -244,8 +244,8 @@ export function unlockProgress(input, cards = input.cards) {
 /** Shared analysis used by buildQueue and queueStats. */
 function analyse(input) {
   const {
-    settings, words, cards, vocabSet, resolve, wordCands, listenCands, sentCands, goodSentences,
-    earSet, heard, listenTotal, hskRead, extraRead,
+    settings, words, cards, vocabSet, resolve, hasClip, listenCands, sentCands, goodSentences,
+    earSet, heard, sight, progress,
   } = candidates(input);
   const now = input.nowMs ?? Date.now();
   const exclude = input.exclude || new Set();
@@ -253,10 +253,15 @@ function analyse(input) {
   const sod = startOfDay(now, settings.dayStart);
   const dueOf = (card) => card.state.due;
 
-  // Introduced-today counts (per-day caps on new cards).
-  const newToday = { word: 0, listen: 0, sentence: 0, ...(input.newToday || {}) };
+  // Introduced-today counts (per-day caps on new cards). `unread` is the words among them that were
+  // not known by sight, which have a cap of their own.
+  const newToday = { listen: 0, unread: 0, sentence: 0, ...(input.newToday || {}) };
   if (!input.newToday) {
-    for (const c of cards.values()) if (c.introducedAt && c.introducedAt >= sod) newToday[c.kind] = (newToday[c.kind] || 0) + 1;
+    for (const c of cards.values()) {
+      if (!c.introducedAt || c.introducedAt < sod) continue;
+      if (c.kind === 'sentence') newToday.sentence++;
+      else if (c.kind === 'listen') { newToday.listen++; if (!sight.has(c.ref)) newToday.unread++; }
+    }
   }
 
   const split = (cands) => {
@@ -272,13 +277,11 @@ function analyse(input) {
     return { due, fresh };
   };
 
-  const W = split(wordCands);
   const L = split(listenCands);
   const S = split(sentCands);
 
-  // 3a. New word cards: HSK order (0 = not in HSK → last), then insertion order.
+  // 3a. New words: HSK order (0 = not in HSK → last), then insertion order.
   const byLevel = (a, b) => ((a.word.hsk || 99) - (b.word.hsk || 99)) || (a.addedAt - b.addedAt) || (a.order - b.order);
-  W.fresh.sort(byLevel);
   L.fresh.sort(byLevel);
 
   // 3b. New sentence cards: cover the words heard least recently first.
@@ -299,80 +302,66 @@ function analyse(input) {
   S.fresh.sort((a, b) => (b.score - a.score) || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
 
   const size = Math.max(1, settings.sessionSize | 0);
-  const capW = input.extra ? size : Math.max(0, settings.newWords - newToday.word);
+  const capL = input.extra ? size : Math.max(0, settings.newListening - newToday.listen);
+  const capU = input.extra ? size : Math.max(0, settings.newWords - newToday.unread);
   const capS = input.extra ? size : Math.max(0, settings.newSentences - newToday.sentence);
 
-  // 4. New words wait until every due word has been reviewed. Words already in the vocab but never
-  //    studied come first, then new HSK words chosen by pickNewWords.
-  let newW = W.fresh.slice(0, capW);
-  if (newW.length < capW && input.hskLevels) {
-    const picks = pickNewWords({
-      sentences: goodSentences,
-      vocabSet, hskLevels: input.hskLevels, byLevel: true, threshold: settings.threshold, count: capW - newW.length,
-      eligible: (s) => {
-        const w = resolve(s);
-        if (!w || exclude.has(`word:${w.id}`)) return false;
-        const card = cards.get(`word:${w.id}`);
-        return usable(card) && isNew(card);
-      },
-    });
-    newW = newW.concat(picks.map(({ s, unlocks }) => {
-      const w = resolve(s);
-      return { cardId: `word:${w.id}`, kind: 'word', ref: w.id, unlocks, add: { s, ...(w.t && w.t !== s ? { t: w.t } : {}), ...(w.p ? { p: w.p } : {}) } };
-    }));
-  }
-  const newLevels = [...new Set(newW.map((c) => (c.word || resolve(c.add.s)).hsk || 0))].sort((a, b) => (a || 99) - (b || 99));
-  const waitingW = W.due.length ? newW.length : 0;
-  if (waitingW) newW = [];
-
-  // 5. Words not yet tested by ear: first those that complete a sentence whose words can all be
-  //    read already, then the rest by HSK level. Reviews come first here too.
-  const capL = input.extra ? size : Math.max(0, settings.newListening - newToday.listen);
-  const freshL = new Map(L.fresh.map((c) => [c.s, c]));
+  // 4. New words to hear. First the ones known by sight: those that complete a sentence made of
+  //    vocab words, then the rest by HSK level.
+  const known = L.fresh.filter((c) => c.read);
+  const knownBy = new Map(known.map((c) => [c.s, c]));
   let newL = pickNewWords({
     sentences: goodSentences.filter((s) => sentenceKnowledge(s, vocabSet).unknown <= settings.threshold),
-    vocabSet: earSet, hskLevels: new Map(L.fresh.map((c) => [c.s, c.word.hsk || 99])), threshold: settings.threshold, count: capL,
-  }).map(({ s, unlocks }) => ({ ...freshL.get(s), unlocks }));
+    vocabSet: earSet, hskLevels: new Map(known.map((c) => [c.s, c.word.hsk || 99])), threshold: settings.threshold, count: capL,
+  }).map(({ s, unlocks }) => ({ ...knownBy.get(s), unlocks }));
   const picked = new Set(newL.map((c) => c.cardId));
-  newL = newL.concat(L.fresh.filter((c) => !picked.has(c.cardId)).slice(0, capL - newL.length));
+  newL = newL.concat(known.filter((c) => !picked.has(c.cardId)).slice(0, capL - newL.length));
+
+  // 5. Then words not known at all: vocab words never studied, then the HSK syllabus level by level.
+  const room = Math.min(capU, capL - newL.length);
+  let unread = L.fresh.filter((c) => !c.read).slice(0, room);
+  if (unread.length < room && input.hskLevels) {
+    unread = unread.concat(pickNewWords({
+      sentences: goodSentences,
+      vocabSet, hskLevels: input.hskLevels, byLevel: true, threshold: settings.threshold, count: room - unread.length,
+      eligible: (s) => {
+        const w = resolve(s);
+        if (!w || !hasClip(w) || exclude.has(`listen:${w.id}`)) return false;
+        const card = cards.get(`listen:${w.id}`);
+        return usable(card) && isNew(card);
+      },
+    }).map(({ s, unlocks }) => {
+      const w = resolve(s);
+      return { cardId: `listen:${w.id}`, kind: 'listen', ref: w.id, unlocks, add: { s, ...(w.t && w.t !== s ? { t: w.t } : {}), ...(w.p ? { p: w.p } : {}) } };
+    }));
+  }
+  newL = newL.concat(unread);
+
+  // 6. New words wait until every due word has been reviewed.
   const waitingL = L.due.length ? newL.length : 0;
   if (waitingL) newL = [];
 
-  return { W, L, S, newW, newL, newLevels, waitingW, waitingL, capS, size, sentCands, heard, listenTotal, hskRead, extraRead, sentencesTotal: goodSentences.length };
+  return { L, S, newL, waitingL, capS, size, sentCands, heard, progress, sentencesTotal: goodSentences.length };
 }
 
 const strip = (c) => ({ cardId: c.cardId, kind: c.kind, ref: c.ref, ...(c.add ? { add: c.add } : {}), ...(c.unlocks !== undefined ? { unlocks: c.unlocks } : {}) });
 
 /** Build the ordered queue for one session (see module header for input). */
 export function buildQueue(input) {
-  const { W, L, S, newW, newL, capS, size } = analyse(input);
-  const newS = S.fresh.slice(0, capS);
-  let q;
-  switch (input.mode) {
-    case 'sentences': q = [...S.due, ...newS]; break;
-    case 'listen': q = [...L.due, ...newL]; break;
-    case 'words':
-    default: q = [...W.due, ...newW]; break;
-  }
+  const { L, S, newL, capS, size } = analyse(input);
+  const q = input.mode === 'sentences' ? [...S.due, ...S.fresh.slice(0, capS)] : [...L.due, ...newL];
   return q.slice(0, size).map(strip);
-}
-
-/** Words read out of the syllabus, in all and per level: { read, total, levels: [{ level, read, total }] }. */
-function hskProgress(hskLevels = new Map(), readByLevel) {
-  const totals = new Map();
-  for (const level of hskLevels.values()) totals.set(level, (totals.get(level) || 0) + 1);
-  const levels = [...totals].sort((a, b) => a[0] - b[0]).map(([level, total]) => ({ level, read: readByLevel.get(level) || 0, total }));
-  return { read: levels.reduce((n, l) => n + l.read, 0), total: hskLevels.size, levels };
 }
 
 /** Counts for the home screen tiles and stats. */
 export function queueStats(input) {
-  const { W, L, S, newW, newL, newLevels, waitingW, waitingL, capS, sentCands, heard, listenTotal, hskRead, extraRead, sentencesTotal } = analyse(input);
+  const { L, S, newL, waitingL, capS, sentCands, heard, progress, sentencesTotal } = analyse(input);
+  const levels = [...progress.values()].sort((a, b) => a.level - b.level);
+  const sum = (key) => levels.reduce((n, l) => n + l[key], 0);
   return {
-    words: { due: W.due.length, new: newW.length, waiting: waitingW, newLevels },
-    listen: { due: L.due.length, new: newL.length, waiting: waitingL, passed: heard.size, total: listenTotal },
+    listen: { due: L.due.length, new: newL.length, waiting: waitingL, passed: heard.size },
     sentences: { due: S.due.length, new: Math.min(capS, S.fresh.length) },
-    hsk: { ...hskProgress(input.hskLevels, hskRead), extra: extraRead },
+    words: { ear: sum('ear'), sight: sum('sight'), total: sum('total'), levels },
     sentencesUnlocked: sentCands.length,
     sentencesTotal,
   };

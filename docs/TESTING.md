@@ -42,10 +42,9 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 
 ## 4. Study words
 
-1. Home → tap **Read words**.
-2. **Read words**: the card shows the characters, silently. *Show answer* adds the pinyin,
-   the definition and the grade buttons, and plays the recording. **Hear words** and **Hear
-   sentences** start with audio only; use those for the listening checks below. The clip should
+1. Home → tap **Words**.
+2. The card starts with audio only. *Show answer* adds the characters, the pinyin, the definition
+   and the grade buttons, and plays the word again. The clip should
    **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
 3. Check the front of the card. It must show **only** a round Play/Pause
@@ -77,16 +76,16 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 8. Tap ↶ in the top bar (or ≡ → *Undo last card*): the previous card comes back revealed with
    its audio, the grade is reverted and the counter steps back. Grade it again to continue.
 9. Try the ≡ menu: *Skip*, *Suspend card*, *Report bad audio*. Each one moves on to the next card.
-   In **Read words**, *Report bad audio* is also a button under the audio controls; there the card
-   stays and the next voice plays, or the audio controls go away if there is no other recording.
-9. Close the app completely, then reopen it. The Home counts should show the progress you made:
-   cards graded Good are due again later today (10-minute step), and the new count drops.
+   For a word, *Report bad audio* is also a button under the audio controls of the answer; the card
+   stays and the next voice plays, or the word is left out if there is no other recording.
+9. Close the app completely, then reopen it. The bars on Home should show the progress you made:
+   a word counts as passed by ear after Good twice, or Easy once.
 
 ## 5. Study sentences
 
-1. Home → **Hear sentences** (unlocks as you pass words in Hear words). The front shows only the audio controls; nothing gives
+1. Home → **Sentences** (unlocks as you pass words in Words). The front shows only the audio controls; nothing gives
    away the text.
-2. If the tile says 0 new and 0 due, go to Settings → *Unknown words allowed per sentence* → 1 or 2.
+2. If none are unlocked, go to Settings → *Words not yet passed by ear, per sentence* → 1 or 2.
 3. Reveal the answer. The sentence is split into words, with each character's pinyin
    underneath. Words not in your vocab have a dotted underline.
 4. Tap a word to open a popover with its definition, or "no definition". Tap **+ Add to vocab**

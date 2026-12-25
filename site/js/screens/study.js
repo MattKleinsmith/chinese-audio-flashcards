@@ -1,6 +1,4 @@
 // screens/study.js — the card UI (PLAN §5.4).
-// Reading a word (kind 'word') takes three steps: characters, silently → pinyin and the
-// recording, if there is one → meaning and the grade bar.
 // Hearing a word (kind 'listen') or a sentence:
 // Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle; for a
 // single word just restart and "replay at 0.25×"),
@@ -35,7 +33,7 @@ export function render(root, app, [mode]) {
   const { state, data, player } = app;
   const modeInfo = MODES.find((m) => m.id === mode) || MODES[0];
   const settings = state.settings;
-  const isWords = mode !== 'sentences'; // single words, seen or heard
+  const isWords = mode !== 'sentences';
   player.setRate(isWords ? 1 : normaliseRate(settings.rate));
   dismissToast(0); // the card needs the whole screen
 
@@ -186,7 +184,7 @@ export function render(root, app, [mode]) {
   }
   paintSpeeds();
 
-  // Reading a word: under the transport row, wherever that is shown. A second tap straight after
+  // Words: under the transport row, once the answer is shown. A second tap straight after
   // the first is a double tap, not a verdict on the next voice, which has not been heard yet.
   let reportedAt = 0;
   const badAudioBtn = h('button', {
@@ -212,18 +210,15 @@ export function render(root, app, [mode]) {
   };
   const unsubscribe = player.onChange(setAudioState);
 
-  /** A word to read stays silent until the answer is shown: the sound is part of the answer. */
-  const audioReady = () => !!clip && (item?.kind !== 'word' || revealed);
-
   /** Play from the start. `rate` applies to words only; sentences keep the toggle's speed. */
   async function playCurrent(rate = 1) {
-    if (!audioReady()) return;
+    if (!clip) return;
     if (isWords) player.setRate(rate);
     const res = await player.play(data.clipUrl(clip.file));
     if (res === 'blocked') setAudioState('blocked');
   }
   async function togglePlay() {
-    if (!audioReady()) return;
+    if (!clip) return;
     const res = await player.toggle();
     if (res === 'blocked') setAudioState('blocked');
   }
@@ -244,7 +239,7 @@ export function render(root, app, [mode]) {
   }
 
   function clipFor(it) {
-    if (it.kind !== 'sentence') { const w = data.wordById(it.ref); return w ? chooseClip('word', w, state.cards.get(it.cardId)?.state) : null; }
+    if (it.kind !== 'sentence') { const w = data.wordById(it.ref); return w ? chooseClip('listen', w, state.cards.get(it.cardId)?.state) : null; }
     const s = data.sentencesById.get(it.ref); return s ? s.clip : null;
   }
 
@@ -264,18 +259,16 @@ export function render(root, app, [mode]) {
     spoken = item.kind === 'sentence' ? spokenSentence(content, (s) => data.pinyinOf(s)) : spokenWord(content.s, content.p, (s) => data.pinyinOf(s).length > 0);
     card = await state.ensureCard(item);
     clip = chooseClip(item.kind, content, card.state);
-    if (!clip && item.kind !== 'word') { session.queue.splice(session.pos, 1); return showCard(); } // every clip was reported bad
+    if (!clip) { session.queue.splice(session.pos, 1); return showCard(); } // every clip was reported bad
     revealed = false;
     hintCount = 0; hintChars = new Set();
     shownAt = Date.now();
     clock.run(!document.hidden);
     renderCard();
     updateCounter();
-    if (item.kind === 'word') player.stop(); // the previous card's audio must not run on
-    if (!clip) { warm(3); return; }
     player.load(data.clipUrl(clip.file));
     setAudioState('idle');
-    if (item.kind === 'word') { /* plays with the answer */ } else if (settings.autoplay) playCurrent();
+    if (settings.autoplay) playCurrent();
     else setAudioState('blocked');
     preload(data.clipUrl(clip.file));
     warm(3);
@@ -283,37 +276,22 @@ export function render(root, app, [mode]) {
 
   function renderCard() {
     paintUndo();
-    // Nothing to report on a word to read until its recording can be heard.
-    menu.querySelector('[data-testid=menu-bad-audio]').hidden = item.kind === 'word' && !audioReady();
     clear(cardArea); clear(actions);
     cardArea.classList.toggle('revealed', revealed);
-    cardArea.classList.remove('reading');
-    replayBtn.classList.toggle('small', revealed || item.kind === 'word');
-    transport.classList.toggle('small', revealed || item.kind === 'word');
-    if (item.kind === 'word') { renderReading(); return; }
+    replayBtn.classList.toggle('small', revealed);
+    transport.classList.toggle('small', revealed);
     cardArea.append(replayBtn, transport);
 
     if (!revealed) {
       cardArea.append(hintArea());
+      if (item.add) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
       renderShowAnswer();
       return;
     }
 
-    cardArea.append(item.kind === 'listen' ? wordBack(content) : sentenceBack(content));
+    if (item.kind === 'listen') cardArea.append(badAudioBtn, wordBack(content));
+    else cardArea.append(sentenceBack(content));
     renderGrades();
-  }
-
-  /** Characters → + pinyin, audio and meaning. The answer is added below, so nothing moves. */
-  function renderReading() {
-    const w = content;
-    cardArea.classList.add('reading');
-    cardArea.append(
-      ...wordHead(w, revealed),
-      ...(audioReady() ? [replayBtn, transport, badAudioBtn] : []),
-      ...(revealed ? wordMeaning(w) : []));
-    if (revealed) { renderGrades(); return; }
-    if (item.add) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
-    renderShowAnswer();
   }
 
   /** The one step from front to answer: a button, or a tap anywhere on the lower half of the card. */
@@ -362,11 +340,11 @@ export function render(root, app, [mode]) {
   }
 
   function showHint() {
-    if (revealed || !item || item.kind === 'word') return;
+    if (revealed || !item) return;
     if (hintCount < hintSyllables().length) { hintCount++; renderCard(); }
   }
 
-  /** Show the answer. Words, read or heard, play with it from the start; sentences do not. */
+  /** Show the answer. A word plays again with it, from the start; a sentence does not. */
   function showAnswer() {
     if (revealed || !item) return;
     reveal();
@@ -463,24 +441,31 @@ export function render(root, app, [mode]) {
   async function reportBadAudio() {
     if (!clip) { app.toast('This word has no recording'); return; }
     const key = clipKey(clip);
-    if (item.kind === 'word') { // still a card to read, with another voice or none
-      if (!audioReady()) return;
+    if (item.kind === 'listen') {
       const saved = [
         state.logReview({ cardId: item.cardId, ts: Date.now(), grade: 'bad-audio', elapsedMs: Date.now() - shownAt, clipId: key }),
         state.suspendClip(key), // takes effect at once, so chooseClip cannot return this clip
       ];
       player.stop();
-      clip = chooseClip('word', content, card.state);
-      renderCard();
-      app.toast(clip ? 'Thanks. Trying another voice' : 'Thanks. This word has no other recording', { ms: 2500 });
-      playCurrent();
+      clip = chooseClip('listen', content, card.state);
+      if (clip) { // same card, another voice
+        renderCard();
+        app.toast('Thanks. Trying another voice', { ms: 2500 });
+        playCurrent();
+        await Promise.all(saved);
+        return;
+      }
+      app.toast('Thanks. This word has no other recording, so it is left out', { ms: 2500 });
       await Promise.all(saved);
+      removeLater(item.cardId);
+      session.pos++;
+      await showCard();
       return;
     }
     await state.logReview({ cardId: item.cardId, ts: Date.now(), grade: 'bad-audio', elapsedMs: Date.now() - shownAt, clipId: key });
     await state.suspendClip(key);
     app.toast('Thanks — that clip won’t be played again');
-    if (item.kind === 'sentence' || !(content.clips || []).some((c) => !state.suspendedClips.has(clipKey(c)))) removeLater(item.cardId);
+    removeLater(item.cardId);
     session.pos++;
     await showCard();
   }
@@ -517,13 +502,13 @@ export function render(root, app, [mode]) {
     return chars.map((c, i) => h('span', { class: `hz t${toneOf(syl[i])}` }, c));
   }
 
-  /** Characters, then (once shown) pinyin; colours follow the pinyin so they give nothing away. */
-  function wordHead(w, withPinyin) {
-    const tc = settings.toneColors && withPinyin;
+  /** Characters and pinyin. */
+  function wordHead(w) {
+    const tc = settings.toneColors;
     return [
-      h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': withPinyin ? 'answer-hanzi' : 'word-front' }, ...colouredHanzi(w.w || w.s, w.p, tc)),
+      h('div', { class: 'hanzi', lang: 'zh-Hans', 'data-testid': 'answer-hanzi' }, ...colouredHanzi(w.w || w.s, w.p, tc)),
       settings.showTraditional && w.t && w.t !== w.s ? h('div', { class: 'trad muted', lang: 'zh-Hant' }, w.t) : null,
-      withPinyin ? pinyinEl(w.p, { toneColors: tc, className: 'pinyin big', spoken }) : null,
+      pinyinEl(w.p, { toneColors: tc, className: 'pinyin big', spoken }),
     ].filter(Boolean);
   }
 
@@ -543,18 +528,16 @@ export function render(root, app, [mode]) {
     const notes = [
       w.hsk ? h('span', { class: 'badge' }, hskLabel(w.hsk)) : null,
       clip && data.isSynthetic(clip) ? h('span', { class: 'muted small', 'data-testid': 'machine-voice' }, 'Machine voice') : null,
-      item.kind === 'listen' ? unlockLine() : null,
-      item.kind === 'word' && item.unlocks ? h('span', { class: 'muted small', 'data-testid': 'unlocks' }, `Last missing word in ${plural(item.unlocks, 'sentence')}`) : null,
+      unlockLine(),
     ].filter(Boolean);
     return [
       h('ul', { class: 'defs', 'data-testid': 'meaning' }, (defs.length ? defs.slice(0, 3) : ['No definition']).map((d) => h('li', {}, d))),
-      // One line when reading, where the audio controls sit above and height is short.
-      ...(item.kind === 'word' && notes.length ? [h('div', { class: 'word-notes' }, notes)] : notes),
+      ...notes,
     ];
   }
 
   function wordBack(w) {
-    return h('div', { class: 'answer word-answer', 'data-testid': 'answer' }, ...wordHead(w, true), ...wordMeaning(w));
+    return h('div', { class: 'answer word-answer', 'data-testid': 'answer' }, ...wordHead(w), ...wordMeaning(w));
   }
 
   let popover = null;
@@ -666,7 +649,7 @@ export function render(root, app, [mode]) {
     if (!graded) {
       cardArea.append(h('div', { class: 'summary', 'data-testid': 'summary' },
         h('h2', {}, session.queue.length ? 'Session ended' : 'Nothing due right now'),
-        h('p', { class: 'muted' }, session.queue.length ? '' : mode === 'sentences' ? 'Sentences unlock as you pass their words in Hear words.' : 'You are all caught up for today. Study extra new cards, or import more words.')));
+        h('p', { class: 'muted' }, session.queue.length ? '' : mode === 'sentences' ? 'Sentences unlock as you pass their words in Words.' : 'You are all caught up for today. Study extra new cards, or import more words.')));
     } else {
       cardArea.append(h('div', { class: 'summary', 'data-testid': 'summary' },
         h('h2', {}, 'Nice work'),
@@ -689,7 +672,7 @@ export function render(root, app, [mode]) {
         class: 'btn primary grow', type: 'button', 'data-testid': 'study-more', 'aria-label': moreLabel,
         onclick: () => {
           const { q } = nextBatch();
-          if (!q.length) { app.toast(mode === 'sentences' ? 'No more sentences yet — pass more words in Hear words' : 'No more words to study — import more'); return; }
+          if (!q.length) { app.toast(mode === 'sentences' ? 'No more sentences yet — pass more words first' : 'No more words to study — import more'); return; }
           app.toast(`${plural(q.length, 'more card')}`);
           session.earlier = { done: session.earlier.done + session.done, again: session.earlier.again + session.again };
           session.queue = q; session.pos = 0; session.done = 0; session.again = 0;
@@ -707,7 +690,7 @@ export function render(root, app, [mode]) {
     if (e.ctrlKey || e.metaKey || !item) return;
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); showAnswer(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (audioReady() && !isWords) player.seekBy(-REWIND_STEPS[0]); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (clip && !isWords) player.seekBy(-REWIND_STEPS[0]); }
     else if (e.key === 'r' || e.key === 'R') playCurrent();
     else if ((e.key === 'h' || e.key === 'H') && !revealed) { e.preventDefault(); showHint(); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }

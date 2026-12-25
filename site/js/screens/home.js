@@ -1,17 +1,16 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
 // tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
-import { h, hskLabel, hskLevels } from '../util.js';
+import { h, hskLabel } from '../util.js';
 
 export const MODES = [
-  { id: 'words', label: 'Read words', zh: '词' },
-  { id: 'listen', label: 'Hear words', zh: '听' },
-  { id: 'sentences', label: 'Hear sentences', zh: '句' },
+  { id: 'listen', label: 'Words', zh: '词' },
+  { id: 'sentences', label: 'Sentences', zh: '句' },
 ];
 
 const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M2.5 7 6 10.5 9.5 7"/></svg>';
 
-/** Joins a card to the next: passing a word by sight unlocks hearing it, and by ear its sentences. */
+/** Joins Words to Sentences: passing words by ear unlocks the sentences made of them. */
 function unlocksLink() {
   const label = h('span', { class: 'tile-link-label' }, 'unlocks');
   label.insertAdjacentHTML('beforeend', ARROW);
@@ -35,55 +34,50 @@ export function render(root, app) {
   }
 
   const stats = state.stats();
-  const totals = {
-    words: { done: stats.hsk.read + stats.hsk.extra, total: stats.hsk.total, label: 'words passed by sight', testid: 'stat-sight' },
-    listen: { done: stats.listen.passed, total: stats.listen.total, label: 'sight words passed by ear', testid: 'stat-listen' },
-    sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences' },
-  };
-
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
   for (const m of MODES) {
     if (m !== MODES[0]) tiles.append(unlocksLink());
-    const c = stats[m.id];
-    const empty = c.due + c.new === 0;
     tiles.append(h('div', { class: 'tile', 'data-testid': `tile-${m.id}` },
       h('div', { class: 'tile-head' },
         h('span', { class: 'tile-zh', lang: 'zh-Hans', 'aria-hidden': 'true' }, m.zh),
-        h('div', { class: 'grow' },
-          // Stretched over the whole card by CSS, so a tap anywhere on it starts the mode.
-          h('h2', {}, h('button', {
-            class: 'tile-start', type: 'button', 'data-testid': `start-${m.id}`,
-            'aria-label': `Start ${m.label}`,
-            // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
-            onclick: () => { app.player.unlock(); app.navigate(`#/study/${m.id}`); },
-          }, m.label)),
-          // Only reading shows its schedule; the other two just show how far along they are.
-          m.id !== 'words' ? null : h('p', { class: 'counts' },
-            h('span', { class: 'due', 'data-testid': `due-${m.id}` }, String(c.due)), c.waiting ? ' due, then ' : ' due · ',
-            h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new || c.waiting || 0)), ' new',
-            c.newLevels?.length ? ` (${hskLevels(c.newLevels)})` : null)),
-        h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty && m.id === 'words' ? h('span', { class: 'small' }, 'Extra') : null, '›')),
-      progress(totals[m.id]),
-      m.id === 'words' ? levelBars(stats.hsk.levels) : null));
+        // Stretched over the whole card by CSS, so a tap anywhere on it starts the mode.
+        h('h2', { class: 'grow' }, h('button', {
+          class: 'tile-start', type: 'button', 'data-testid': `start-${m.id}`,
+          'aria-label': `Start ${m.label}`,
+          // The tap is a user gesture: unlock audio synchronously so autoplay works on mobile.
+          onclick: () => { app.player.unlock(); app.navigate(`#/study/${m.id}`); },
+        }, m.label)),
+        h('span', { class: 'tile-go', 'aria-hidden': 'true' }, '›')),
+      ...(m.id === 'listen' ? wordProgress(stats.words) : [
+        h('p', { class: 'small' }, h('strong', { 'data-testid': 'stat-sentences' }, `${num(stats.sentencesUnlocked)}/${num(stats.sentencesTotal)}`), ' unlocked'),
+        bar(stats.sentencesTotal, stats.sentencesUnlocked)])));
   }
   screen.append(tiles);
 }
 
-/** One thin bar per HSK level: its words passed by sight, as a count and a share. */
-function levelBars(levels) {
-  return h('div', { class: 'levels', 'data-testid': 'hsk-levels' }, levels.map(({ level, read, total }) => {
-    const pct = (100 * read) / total;
-    return h('div', { class: 'level' },
-      h('span', {}, hskLabel(level)),
-      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${pct}%` })),
-      h('span', { class: 'level-count' }, `${read.toLocaleString('en')}/${total.toLocaleString('en')}`),
-      h('strong', {}, read && pct < 1 ? '<1%' : `${Math.floor(pct)}%`));
-  }));
+const num = (n) => n.toLocaleString('en');
+
+/** A thin bar: passed by ear, then (lighter) known by sight but not yet by ear, out of the total. */
+function bar(total, ear, sight = 0) {
+  const part = (n, cls) => (n ? h('span', { class: cls, style: `width:${(100 * n) / total}%` }) : null);
+  return h('div', { class: 'bar', 'aria-hidden': 'true' }, part(ear, 'ear'), part(sight, 'sight'));
 }
 
-/** How far along a mode is overall: "745/10,902 words passed by sight" over a thin bar. */
-function progress({ done, total, label, testid }) {
-  return h('div', { class: 'progress' },
-    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done.toLocaleString('en')}/${total.toLocaleString('en')}`), ` ${label}`),
-    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })));
+/** All words, "46 by ear + 699 by sight / 11,051", then the same for each level: ear out of total. */
+function wordProgress({ ear, sight, total, levels }) {
+  return [
+    h('p', { class: 'small legend' },
+      h('strong', { class: 'ear', 'data-testid': 'stat-ear' }, num(ear)), ' by ear + ',
+      h('strong', { class: 'sight', 'data-testid': 'stat-sight' }, num(sight)), ' by sight / ',
+      h('strong', { 'data-testid': 'stat-words' }, num(total))),
+    bar(total, ear, sight),
+    h('div', { class: 'levels', 'data-testid': 'word-levels' }, levels.map((l) => {
+      const pct = (100 * l.ear) / l.total;
+      return h('div', { class: 'level' },
+        h('span', {}, l.level ? hskLabel(l.level) : 'Extra'),
+        bar(l.total, l.ear, l.sight),
+        h('span', { class: 'level-count' }, `${num(l.ear)}/${num(l.total)}`),
+        h('strong', {}, l.ear && pct < 1 ? '<1%' : `${Math.floor(pct)}%`));
+    })),
+  ];
 }

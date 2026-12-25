@@ -1,5 +1,5 @@
 // main.js — boot sequence, hash router and screen switching.
-// Routes (PLAN §5.1): #/ home · #/study/:mode (words|listen|sentences) · #/import · #/vocab ·
+// Routes (PLAN §5.1): #/ home · #/study/:mode (listen|sentences) · #/import · #/vocab ·
 // #/settings. Each screen module exports render(root, app, params) and may return a cleanup
 // function that runs when the route changes.
 
@@ -32,7 +32,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNavMenu
 
 const ROUTES = [
   { re: /^#?\/?$/, screen: home, name: 'home' },
-  { re: /^#\/study\/(words|listen|sentences)$/, screen: study, name: 'study' },
+  { re: /^#\/study\/(listen|sentences)$/, screen: study, name: 'study' },
   { re: /^#\/import$/, screen: importScreen, name: 'import' },
   { re: /^#\/vocab$/, screen: vocab, name: 'vocab' },
   { re: /^#\/settings$/, screen: settings, name: 'settings' },

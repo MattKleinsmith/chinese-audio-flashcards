@@ -1,6 +1,6 @@
 # 听力卡 · Listening Cards
 
-Flashcards for Chinese that track reading and listening separately. The clips are recordings of
+Flashcards for understanding spoken Chinese. The clips are recordings of
 **native speakers** (a machine voice only for the few words without a recording): single words, or short sentences built from words you already know, so
 you can do a few reps while waiting in line.
 
@@ -34,24 +34,20 @@ you can do a few reps while waiting in line.
 On a phone, use *Add to Home Screen* so it runs full-screen. The full manual test script is in
 [docs/TESTING.md](docs/TESTING.md).
 
-## The three modes
+## The two modes
 
-| Mode | Front | Then | Which words |
+| Mode | Front | Show answer | Which words |
 |---|---|---|---|
-| **Read words** | characters, silent | pinyin and audio, then the meaning | your vocab, plus new words |
-| **Hear words** | audio of a word | characters, pinyin and meaning | your vocab words that have a recording |
-| **Hear sentences** | audio of a sentence | the sentence, tappable word by word | sentences whose words you passed in Hear words |
+| **Words** | audio of a word | characters, pinyin and meaning; the word plays again | words with a recording |
+| **Sentences** | audio of a sentence | the sentence, tappable word by word | sentences whose words you passed in Words |
 
-Reading and listening are tracked separately: knowing a word by sight counts for nothing in *Hear
-words*, which starts at zero. A word is *passed by ear* once it leaves its learning steps (Good
-twice, or Easy once), and stays passed if you later miss it. Hear words introduces *New words to hear
-per day* (default 20), starting with those that complete a sentence you can already read. Words
-without a recording cannot be tested by ear, so sentences count them as known once they are in your
-vocab.
+Everything is tested by ear. A word is *passed by ear* once it leaves its learning steps (Good twice,
+or Easy once), and stays passed if you later miss it. Words without a recording cannot be tested by
+ear, so sentences count them as known once they are in your vocab.
 
-The home page shows how far along each mode is: words passed by sight out of the size of the whole
-HSK syllabus (levels 1 to 9; words you know outside it count too), with each level underneath, words passed by ear out of those passed by sight,
-and sentences unlocked out of all sentences.
+Words known *by sight* (carried over from Hack Chinese, or passed when the app still had a reading
+mode) are kept: they come first as new words, and the home page shows them as the lighter part of each
+bar. There is a bar for each HSK level, and one for *Extra*, your words outside the syllabus.
 
 ### Tones that change in speech
 
@@ -59,14 +55,16 @@ Where speech replaces the written tone (不用 bù → bú, 一起 yī → yì, 
 syllable is struck through and the spoken one follows it. Words use the standard rules
 (`site/js/sandhi.js`); sentences show what the speaker in the recording actually said.
 
-### New words to read
+### New words
 
-- **Reviews come first.** No new word is shown while any word is due.
-- **New words per day** is set in Settings (default 8) and applies once the reviews are done.
-- **Which new words:** the lowest HSK level you have not finished, until every word in it is
-  introduced; then the next level. Within a level, words that unlock the most sentences (the one word
-  missing from a sentence you otherwise know) go first. A new word joins your vocab when you first
-  grade it.
+- **Reviews come first.** No new word is played while any word is due.
+- **Words you know by sight come next**, starting with those that complete a sentence made of your
+  words, then by HSK level.
+- **Then the HSK syllabus, level by level.** Every word of a level that has a recording is introduced
+  before the next level starts; within a level, words that unlock the most sentences go first. A new
+  word joins your vocab when you first grade it.
+- **Daily limits** (Settings): *New words per day* (default 20), of which at most 8 *not known by
+  sight*.
 - **HSK levels** follow the current HSK 3.0 syllabus (November 2025; first exams 13 December 2026).
   They live in `site/data/hsk.json`, built by `pipeline/build_hsk.py`.
 

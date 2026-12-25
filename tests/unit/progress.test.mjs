@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { planProgress } from '../../site/js/progress.js';
 import { DataBundle } from '../../site/js/data.js';
-import { queueStats } from '../../site/js/queue.js';
+import { queueStats, buildQueue } from '../../site/js/queue.js';
 import { DAY, isDue } from '../../site/js/scheduler.js';
 
 const NOW = Date.UTC(2026, 11, 22, 12);
@@ -36,7 +36,7 @@ test('a card reviewed more recently in the app is left alone; an older one is re
 });
 
 const DATA = new URL('../../site/data/', import.meta.url);
-test('real data: every carried-over word is studyable, and new words wait behind the reviews', { skip: !existsSync(new URL('user/progress.json', DATA)) }, () => {
+test('real data: every carried-over word is studyable, and is heard before any new word', { skip: !existsSync(new URL('user/progress.json', DATA)) }, () => {
   const load = (f) => JSON.parse(readFileSync(new URL(f, DATA), 'utf8'));
   const data = new DataBundle(load('manifest.json'), load('words.json'), load('sentences.json'), './data/', load('dict.json'), load('hsk.json'));
   const real = load('user/progress.json');
@@ -49,14 +49,15 @@ test('real data: every carried-over word is studyable, and new words wait behind
   const cards = new Map(plan.cards.map((c) => [c.cardId, c]));
   const input = { vocab: new Map(plan.vocab.map((v) => [v.s, v])), cards, words: data.words, sentences: data.sentences,
     lookup: (s, t) => data.lookup(s, t), hskLevels: data.hskLevels, nowMs: at, settings: {} };
-  const { listen, sentencesUnlocked } = queueStats(input);
+  const { listen, words, sentencesUnlocked } = queueStats(input);
   const read = plan.vocab.filter((v) => v.known || cards.get(`word:${data.wordId(v.s, v.t)}`)?.state.status === 'review').length;
   assert.ok(read > 700);
-  assert.equal(listen.total, read, 'every word passed by sight can be tested by ear');
-  assert.deepEqual([listen.passed, listen.new, sentencesUnlocked], [0, 20, 0], 'listening starts from zero');
-  const before = queueStats(input).words;
-  assert.ok(before.due > 200, `${before.due} due`);
-  assert.deepEqual([before.new, before.waiting], [0, 8]);
-  for (const c of plan.cards) c.state.due = at + 30 * DAY;
-  assert.partialDeepStrictEqual(queueStats(input).words, { due: 0, new: 8, waiting: 0, newLevels: [1] }, 'HSK 1 is finished first');
+  assert.deepEqual([words.ear, words.sight, listen.passed, sentencesUnlocked], [0, read, 0, 0], 'known by sight, nothing by ear yet');
+  assert.partialDeepStrictEqual(listen, { due: 0, new: 20, waiting: 0 });
+  // Every word known by sight comes before any other; after them, HSK 1.
+  const q = buildQueue({ ...input, mode: 'listen', settings: { newListening: 2000, newWords: 8, sessionSize: 2000 } });
+  assert.equal(q.filter((c) => !c.add).length, input.vocab.size, 'all of them have a recording');
+  assert.ok(q.slice(0, read).every((c) => !c.add));
+  const added = q.filter((c) => c.add);
+  assert.ok(added.length >= 7 && added.every((c) => data.hskLevels.get(c.add.s) === 1), 'then HSK 1');
 });

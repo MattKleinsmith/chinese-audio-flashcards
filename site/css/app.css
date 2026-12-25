@@ -227,17 +227,18 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .tile-start:focus-visible { outline: none; }
 .tile-start:focus-visible::after { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
 .tile-go { flex: none; display: flex; align-items: center; gap: 6px; font-size: 1.8rem; line-height: 1; color: var(--accent-text); }
-.progress { display: flex; flex-direction: column; gap: 4px; }
-.progress strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.tile p strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .tile .bar { display: flex; height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
-.tile .bar span { height: 100%; background: var(--accent); }
+.tile .bar span { height: 100%; }
+/* Passed by ear, and (lighter) known by sight only: the same two colours in the bars and the legend. */
+.tile .bar .ear, .legend .ear::before { background: var(--accent); }
+.tile .bar .sight, .legend .sight::before { background: color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); }
+.legend strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.legend .ear::before, .legend .sight::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; }
 .levels { display: grid; grid-template-columns: max-content 1fr max-content max-content; gap: 1px 10px; align-items: center; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; }
 .level { display: contents; }
 .level > span { color: var(--muted); }
 .level strong, .level-count { text-align: right; font-variant-numeric: tabular-nums; }
-.counts { margin: 0; font-size: 0.95rem; }
-.counts .due { font-weight: 700; color: var(--accent-text); }
-.counts .new { font-weight: 700; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
 .stat strong { font-size: 1.3rem; }
@@ -308,7 +309,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 /* Controls are anchored at the top on both sides so hints (front) or the answer (back) grow
    downward and the play/rewind buttons never move under the thumb. */
 .card-area { justify-content: flex-start; }
-.card-area:not(.revealed), .card-area.reading { padding-top: clamp(20px, 9cqh, 72px); }
+.card-area:not(.revealed) { padding-top: clamp(20px, 9cqh, 72px); }
 .reveal-zone { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; cursor: pointer; z-index: 1; }
 
 /* Replay: one big round button. Only a pulsing ring while playing — no time UI of any kind. */
@@ -373,16 +374,6 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 .answer { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; text-align: center; }
 .hanzi { font-family: var(--font-zh); font-size: clamp(56px, 18vw, 88px); line-height: 1.1; font-weight: 500; text-align: center; }
-.reading .defs { text-align: center; }
-.word-notes { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 10px; }
-/* Short screens: the same tighter spacing on every step, so the back fits and nothing moves.
-   The 10px gap is the least that keeps the pulse ring clear of its neighbours. */
-@container app (max-height: 780px) {
-  .card-area.reading { gap: 10px; padding-top: 12px; padding-bottom: 8px; }
-  .reading .report-audio { margin: -8px 0; }
-  .reading .defs { font-size: 0.95rem; line-height: 1.3; }
-  .reading .defs li { margin: 0; }
-}
 .trad { font-family: var(--font-zh); font-size: 1.3rem; }
 .pinyin { font-size: 1.1rem; }
 .pinyin.big { font-size: 1.6rem; font-weight: 500; }

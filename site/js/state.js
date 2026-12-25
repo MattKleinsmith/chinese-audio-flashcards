@@ -54,7 +54,7 @@ export class AppState {
   }
 
   buildQueue(mode, extra) { return buildQueue(this.queueInput(mode, extra)); }
-  stats() { return queueStats(this.queueInput('words')); }
+  stats() { return queueStats(this.queueInput('listen')); }
 
   /** Sentences unlocked now, out of all: { unlocked, total }. */
   unlockProgress() { return unlockProgress(this.queueInput('sentences')); }
@@ -68,12 +68,13 @@ export class AppState {
   /** words.json entry for a vocab word, if any. */
   wordFor(s) { const v = this.vocab.get(s); return this.data.lookup(s, v && v.t); }
 
-  /** Reading status label for a vocab word: none | known | new | learning | review | suspended. */
+  /** Status label for a vocab word, by ear once it has been heard, else by sight: none | known | new | learning | review | suspended. */
   wordStatus(s) {
     if (this.vocab.get(s)?.known) return 'known';
     const w = this.wordFor(s);
     if (!w) return 'none';
-    const card = this.cards.get(`word:${w.id}`);
+    const heard = this.cards.get(`listen:${w.id}`);
+    const card = heard && (heard.suspended || heard.state.status !== 'new') ? heard : this.cards.get(`word:${w.id}`);
     if (card && card.suspended) return 'suspended';
     return card ? card.state.status : 'new';
   }

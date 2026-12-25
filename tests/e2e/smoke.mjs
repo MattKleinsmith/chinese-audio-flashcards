@@ -100,7 +100,7 @@ async function main() {
     ok(`toast: "${t2.trim()}"`);
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-sentences]');
-    assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-words', 'tile-listen', 'tile-sentences']);
+    assert.deepEqual(await page.$$eval('.tile', (t) => t.map((x) => x.dataset.testid)), ['tile-listen', 'tile-sentences']);
     const size = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 640 });
     assert.ok(await page.evaluate(() => (document.getElementById('app').scrollHeight <= document.getElementById('app').clientHeight)), 'home fits a small phone without scrolling');
@@ -114,42 +114,33 @@ async function main() {
     await page.click('[data-testid=nav-settings]');
     await page.waitForFunction(() => location.hash === '#/settings' && document.getElementById('nav-menu-items').hidden);
     await page.goto(url + '#/');
-    await page.waitForSelector('[data-testid=tile-words]');
-    assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/0$/, 'nothing to catch up with by ear before a word is passed by sight');
+    await page.waitForSelector('[data-testid=tile-listen]');
     assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
-    assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Hear sentences›0\/[\d,]+ unlocked$/, 'the sentences card only shows how many are unlocked');
-    assert.match(await page.textContent('[data-testid=tile-listen]'), /^听Hear words›0\/0 sight words passed by ear$/, 'the hear words card only shows how far it has caught up');
+    assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Sentences›0\/[\d,]+ unlocked$/, 'the sentences card only shows how many are unlocked');
     const chain = await page.$$eval('.tiles > *', (els) => els.map((e) => [e.dataset.testid, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
-    assert.deepEqual(chain.map((c) => c[0]), ['tile-words', 'unlocks-link', 'tile-listen', 'unlocks-link', 'tile-sentences']);
-    assert.ok(chain.every((c, i) => !i || Math.abs(c[1] - chain[i - 1][2]) < 1), 'the lines touch the cards: read → hear → sentences');
-    if (hsk) assert.deepEqual(await page.locator('[data-testid=hsk-levels] .level > span:first-child').allTextContents(), [1, 2, 3, 4, 5, 6, '7–9'].map((n) => `HSK ${n}`), 'a bar per HSK level');
-    if (hsk) assert.equal(await page.locator('.level-count').first().textContent(), `0/${hsk[1].length}`, 'with its word count');
-    assert.equal(await page.textContent('[data-testid=stat-sight]'), `0/${hsk ? new Set(Object.values(hsk).flat()).size.toLocaleString('en') : 0}`, 'read words counts towards the whole syllabus');
-    const due = Number(await page.textContent('[data-testid=due-words]'));
-    const fresh = Number(await page.textContent('[data-testid=new-words]'));
-    assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);
-    ok(`three modes, listening at 0; Read words: ${due} due · ${fresh} new`);
+    assert.deepEqual(chain.map((c) => c[0]), ['tile-listen', 'unlocks-link', 'tile-sentences']);
+    assert.ok(chain.every((c, i) => !i || Math.abs(c[1] - chain[i - 1][2]) < 1), 'the line touches both cards');
+    assert.deepEqual([await page.textContent('[data-testid=stat-ear]'), await page.textContent('[data-testid=stat-sight]')], ['0', '0']);
+    const levelNames = await page.locator('[data-testid=word-levels] .level > span:first-child').allTextContents();
+    if (hsk) {
+      assert.deepEqual(levelNames.filter((l) => l !== 'Extra'), [1, 2, 3, 4, 5, 6, '7–9'].map((n) => `HSK ${n}`), 'a bar per HSK level');
+      const counts = await page.locator('.level-count').allTextContents();
+      assert.equal(counts[levelNames.indexOf('HSK 1')], `0/${hsk[1].length}`, 'with its word count');
+      const sum = counts.reduce((n, c) => n + Number(c.split('/')[1].replace(/,/g, '')), 0);
+      assert.equal(await page.textContent('[data-testid=stat-words]'), sum.toLocaleString('en'), 'the total is the sum of the levels');
+    }
+    ok(`two modes; progress by level: ${levelNames.join(', ')}`);
 
     step('4. Study a word card');
-    await page.click('[data-testid=start-words]');
-    await page.waitForSelector('[data-testid=word-front]');
-    const front = (await page.textContent('[data-testid=word-front]')).trim();
-    assert.match(front, /\p{Script=Han}/u);
-    assert.equal(await page.locator('[data-testid=replay], [data-testid=transport]').count(), 0, 'no audio controls on the front of a word');
-    await page.keyboard.press('Space');
-    assert.equal(await page.evaluate(() => document.querySelector('audio').paused), true, 'the front is silent');
+    await page.click('[data-testid=start-listen]');
+    await page.waitForSelector('[data-testid=reveal]');
+    assert.equal(await page.locator('[data-testid=answer-hanzi], [data-testid=card-area] .pinyin, [data-testid=meaning]').count(), 0, 'nothing written on the front');
     await noHorizontalScroll(page, 'word front');
-    ok(`word front shows ${front}, silently`);
-    const hanziTop = (id) => page.evaluate((q) => document.querySelector(`[data-testid=${q}]`).getBoundingClientRect().top, id);
-    const frontTop = await hanziTop('word-front');
-    await page.evaluate(() => { const a = document.querySelector('audio'); const play = a.play; window.__first = 0; a.play = function () { window.__first++; return play.call(this); }; });
     assert.equal((await page.textContent('.actions')).trim(), 'Show answer', 'one button');
     await page.click('[data-testid=reveal]');
-    for (const id of ['replay', 'meaning', 'grade-good']) await page.waitForSelector(`[data-testid=${id}]`);
+    for (const id of ['replay', 'answer-hanzi', 'meaning', 'grade-good']) await page.waitForSelector(`[data-testid=${id}]`);
     assert.equal(await page.locator('[data-testid=card-area] .pinyin').count(), 1, 'one tap shows the pinyin too');
-    assert.equal(await page.evaluate(() => window.__first), 1, 'and plays the word once');
-    assert.equal(await hanziTop('answer-hanzi'), frontTop, 'showing the answer moves nothing');
-    ok('characters → one tap → pinyin, audio and meaning');
+    ok('audio → one tap → characters, pinyin and meaning');
     assert.equal(await page.locator(FORBIDDEN).count(), 0, 'no duration / seek / progress UI');
     const audio = page.locator('audio');
     assert.equal(await audio.count(), 1, 'exactly one <audio> element');
@@ -185,7 +176,7 @@ async function main() {
     await noHorizontalScroll(page, 'study back');
     assert.equal(await page.locator('[data-testid=card-label]').count(), 0, 'no kind/gender label on the card');
     const hanzi = (await page.textContent('[data-testid=answer-hanzi]')).trim();
-    assert.equal(hanzi, front);
+    assert.match(hanzi, /\p{Script=Han}/u);
     ok(`revealed hanzi: ${hanzi}`);
     assert.equal(await page.locator(FORBIDDEN).count(), 0, 'no duration / seek UI on the back');
     assert.ok(await page.isVisible('[data-testid=replay]'), 'replay still visible on back');
@@ -221,22 +212,22 @@ async function main() {
     await page.reload();
     await page.waitForFunction(() => window.__clf && window.__clf.debug);
     await page.goto(url + '#/');
-    await page.waitForSelector('[data-testid=tile-words]');
+    await page.waitForSelector('[data-testid=tile-listen]');
     assert.doesNotMatch(await page.textContent('main'), /today/i, 'home does not show what was done today');
     await page.click('[data-testid=nav-menu]');
     await page.click('[data-testid=nav-activity]');
     await page.waitForSelector('[data-testid=ls-today]');
-    assert.match(await page.textContent('[data-testid=today-words]'), /Read words\s*1 review · 1 card · 0 again$/);
-    assert.match(await page.textContent('[data-testid=today-listen]'), /Hear words\s*none$/);
+    assert.match(await page.textContent('[data-testid=today-listen]'), /Words\s*1 review · 1 card · 0 again$/);
+    assert.match(await page.textContent('[data-testid=today-sentences]'), /Sentences\s*none$/);
     ok('today\'s reviews are in ≡ → Activity, per mode, and survive a reload');
     await page.goto(url + '#/');
-    await page.waitForSelector('[data-testid=tile-words]');
+    await page.waitForSelector('[data-testid=tile-listen]');
     const dbg = await page.evaluate(() => window.__clf.debug());
     assert.equal(dbg.dbMode, 'idb');
     assert.ok(dbg.reviews >= 1, `reviews = ${dbg.reviews}`);
     assert.ok(dbg.cards >= 1, `cards = ${dbg.cards}`);
-    assert.ok(dbg.stats.words.due >= 1, 'the Good card is due again today (10 min step)');
-    ok(`after reload: ${dbg.vocab} vocab, ${dbg.cards} cards, ${dbg.reviews} reviews, ${dbg.stats.words.due} words due`);
+    assert.ok(dbg.stats.listen.due >= 1, 'the Good card is due again today (10 min step)');
+    ok(`after reload: ${dbg.vocab} vocab, ${dbg.cards} cards, ${dbg.reviews} reviews, ${dbg.stats.listen.due} words due`);
 
     step('6. Sentence card');
     await page.goto(url + '#/import');
@@ -245,14 +236,15 @@ async function main() {
     await toastText(page);
     await page.goto(url + '#/study/listen');
     await page.waitForSelector('[data-testid=replay]');
-    assert.equal(await page.locator('[data-testid=word-front], [data-testid=answer-hanzi]').count(), 0, 'nothing written on the front');
     await page.click('[data-testid=reveal]');
     await page.waitForSelector('[data-testid=answer] [data-testid=meaning]');
     await page.click('[data-testid=grade-easy]');
     await page.waitForFunction(() => /^1\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     const afterEar = (await page.evaluate(() => window.__clf.debug())).stats;
     assert.equal(afterEar.listen.passed, 1);
-    ok('listening card: audio front, full back; passing it counts 1 by ear');
+    ok('passing the due word counts 1 by ear');
+    await page.click('[data-testid=study-more]'); // new words, now that nothing is due
+    await page.waitForSelector('[data-testid=reveal]');
     // Stopping partway: ← and the back gesture both show the summary first.
     await page.waitForTimeout(1100);
     await page.click('[data-testid=study-back]');
@@ -443,7 +435,7 @@ async function main() {
     ok('delete all → empty state');
     await page.goto(url + '#/settings');
     await page.setInputFiles('[data-testid=restore-file]', backupPath);
-    await page.waitForSelector('[data-testid=tile-words]');
+    await page.waitForSelector('[data-testid=tile-listen]');
     const restored = await page.evaluate(() => window.__clf.debug());
     assert.equal(restored.vocab, backup.vocab.length);
     assert.equal(restored.reviews, backup.reviews.length);
@@ -477,7 +469,7 @@ async function main() {
     ok('blocked autoplay leaves a plain Play button with no hint text');
     await ctx2.close();
 
-    step('11. Carried-over progress: reviews first, text cards, then new words');
+    step('11. Carried-over progress: words known by sight first, then new HSK words');
     const ctx3 = await browser.newContext({ viewport: VIEWPORT, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     const day = 86400e3;
     const progress = { exportedAt: new Date().toISOString(), words: [
@@ -491,50 +483,51 @@ async function main() {
     p3.on('pageerror', (e) => errors.push(e.message));
     await p3.goto(url + '#/');
     assert.match(await toastText(p3), /3 words carried over from Hack Chinese/);
-    assert.equal((await p3.textContent('[data-testid=due-words]')).trim(), '2');
-    ok('2 due, 0 new; 1 not yet due, 1 known');
-    const canIntroduce = !!hsk;
-    if (canIntroduce) assert.match(await p3.textContent('[data-testid=tile-words] .counts'), /^2 due, then 8 new \(HSK \d.*\)$/);
-    await p3.click('[data-testid=start-words]');
+    const totals = async () => [await p3.textContent('[data-testid=stat-ear]'), await p3.textContent('[data-testid=stat-sight]')];
+    assert.deepEqual(await totals(), ['0', '4'], 'known by sight, nothing by ear yet');
+    await p3.click('[data-testid=start-listen]');
+    await p3.waitForSelector('[data-testid=reveal]');
+    const fresh = hsk ? 8 : 0;
+    assert.equal(await p3.textContent('[data-testid=session-count]'), `0/${3 + fresh}`, '3 words to hear (上市公司 has no recording), then the daily limit of 8 unknown words');
     const answer = async (g) => {
       const n = await p3.textContent('[data-testid=session-count]');
       await p3.click('[data-testid=reveal]');
+      const s = (await p3.textContent('[data-testid=answer-hanzi]')).trim();
       await p3.click(`[data-testid=grade-${g}]`);
       await p3.waitForFunction((prev) => document.querySelector('[data-testid=session-count]').textContent !== prev, n);
+      return s;
     };
-    await p3.waitForSelector('[data-testid=word-front]');
-    await answer('good');
-    await p3.waitForSelector('[data-testid=reveal]');
-    assert.equal((await p3.textContent('[data-testid=word-front]')).trim(), '上市公司');
-    await p3.click('[data-testid=reveal]');
-    assert.equal(await p3.locator('[data-testid=replay]').count(), 0, 'no audio controls without a recording');
-    ok('a word without a recording works the same, minus the audio');
-    await p3.click('[data-testid=grade-good]');
-    await p3.waitForSelector('[data-testid=summary]');
-    if (canIntroduce) {
-      assert.equal(await p3.textContent('[data-testid=study-more]'), 'Study more');
-      await p3.click('[data-testid=study-more]');
+    const first = [];
+    for (let i = 0; i < 3; i++) {
+      assert.equal(await p3.locator('[data-testid=new-word]').count(), 0);
+      first.push(await answer('easy'));
+    }
+    assert.deepEqual(first.sort(), ['喜欢', '学习', '朋友'].sort());
+    ok('the words known by sight come first');
+    if (fresh) {
       await p3.waitForSelector('[data-testid=new-word]');
-      assert.match(await p3.textContent('[data-testid=session-count]'), /^0\/8$/, 'the daily limit of 8 applies');
       const before = (await p3.evaluate(() => window.__clf.debug())).vocab;
-      await answer('easy');
+      const s = await answer('easy');
+      assert.ok(hsk[1].includes(s), `${s} is from HSK 1`);
       assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, before + 1, 'a studied new word joins the vocab');
       await p3.click('[data-testid=undo]');
       await p3.waitForSelector('[data-testid=answer-hanzi]');
       assert.equal((await p3.evaluate(() => window.__clf.debug())).vocab, before, 'undo takes it out again');
       await p3.click('[data-testid=grade-easy]');
-      await p3.goto(url + '#/');
-      await p3.waitForSelector('[data-testid=tile-words]');
-      assert.equal((await p3.textContent('[data-testid=new-words]')).trim(), '7');
-      ok('then 8 new words; grading one adds it to the vocab, undo removes it');
+      await p3.waitForSelector('[data-testid=reveal]');
+      ok('then new HSK 1 words; grading one adds it to the vocab, undo removes it');
     }
+    await p3.goto(url + '#/');
+    await p3.waitForSelector('[data-testid=tile-listen]');
+    const after = [String(3 + (fresh ? 1 : 0)), '1'];
+    assert.deepEqual(await totals(), after, 'they moved from sight to ear');
     await p3.reload();
-    await p3.waitForSelector('[data-testid=tile-words]');
-    assert.equal((await p3.textContent('[data-testid=due-words]')).trim(), '0', 'the import runs once and does not reset progress');
+    await p3.waitForSelector('[data-testid=tile-listen]');
+    assert.deepEqual(await totals(), after, 'the import runs once and does not reset progress');
     ok('reopening does not import again');
     await ctx3.close();
 
-    step('11a. Reading a word: report bad audio');
+    step('11a. Words: report bad audio');
     const once = (w) => words.filter((x) => x.s === w.s).length === 1;
     const several = words.find((w) => w.clips.length >= 2 && once(w));
     const single = words.find((w) => w.clips.length === 1 && once(w));
@@ -554,54 +547,44 @@ async function main() {
     p6.on('pageerror', (e) => errors.push(e.message));
     await p6.goto(url + '#/');
     await toastText(p6);
-    await p6.click('[data-testid=start-words]');
-    await p6.waitForSelector('[data-testid=word-front]');
-    assert.equal((await p6.textContent('[data-testid=word-front]')).trim(), several.s);
+    await p6.click('[data-testid=start-listen]');
+    await p6.waitForSelector('[data-testid=reveal]');
     const played = () => p6.evaluate(() => window.__played);
     const suspended = () => p6.evaluate(() => [...window.__clf.app.state.suspendedClips]);
     const report = async () => { await p6.waitForTimeout(750); await p6.click('[data-testid=report-audio]'); };
     const fits = () => p6.evaluate(() => (document.getElementById('app').scrollHeight <= document.getElementById('app').clientHeight));
-    assert.equal(await p6.locator('[data-testid=report-audio]').count(), 0, 'no button before the pinyin');
-    await p6.click('[data-testid=menu]');
-    assert.ok(await p6.isVisible('[data-testid=menu-skip]') && !await p6.isVisible('[data-testid=menu-bad-audio]'), 'nor a menu entry: nothing was heard yet');
-    await p6.click('[data-testid=menu]');
-    await p6.click('[data-testid=reveal]');
-    await p6.waitForSelector('[data-testid=report-audio]');
-    assert.ok((await p6.locator('[data-testid=report-audio]').boundingBox()).height >= 36, 'big enough to tap');
-    assert.ok(await fits(), 'no scrolling with the answer on a small phone');
-    await p6.click('[data-testid=menu]');
-    assert.ok(await p6.isVisible('[data-testid=menu-bad-audio]'), 'the menu entry is back');
-    await p6.click('[data-testid=menu]');
-    for (let n = 1; n < several.clips.length; n++) {
-      const before = await played();
-      assert.equal(before.length, n, 'one play per voice');
+    for (let card = 0; card < 2; card++) { // the two words known by sight, in either order
+      const id = await p6.evaluate(() => window.__clf.app.session.cardId);
+      const w = [several, single].find((x) => `listen:${x.id}` === id);
+      assert.ok(w, `${id} is one of the two`);
+      const reportedBefore = (await suspended()).length;
+      const from = (await played()).length - 1;
+      assert.equal(await p6.locator('[data-testid=report-audio]').count(), 0, 'no button on the front');
+      await p6.click('[data-testid=reveal]');
+      await p6.waitForSelector('[data-testid=report-audio]');
+      assert.ok((await p6.locator('[data-testid=report-audio]').boundingBox()).height >= 36, 'big enough to tap');
+      assert.ok(await fits(), 'no scrolling with the answer on a small phone');
+      for (let n = 1; n < w.clips.length; n++) {
+        const before = await played();
+        await report();
+        assert.match(await p6.textContent('#toast'), /Trying another voice/);
+        const now = await played();
+        assert.equal(now.length, before.length + 1, 'the next voice plays at once');
+        assert.ok(!before.slice(from).includes(now.at(-1)), 'and it is not one already reported');
+        assert.equal((await suspended()).length, reportedBefore + n);
+        assert.equal((await p6.textContent('[data-testid=answer-hanzi]')).trim(), w.s, 'same card, still showing the answer');
+      }
+      if (w === several) {
+        await p6.click('[data-testid=report-audio]');
+        assert.equal((await suspended()).length, reportedBefore + w.clips.length - 1, 'a double tap reports one voice');
+      }
       await report();
-      assert.match(await p6.textContent('#toast'), /Trying another voice/);
-      const after = await played();
-      assert.equal(after.length, n + 1, 'the next voice plays at once');
-      assert.ok(!before.includes(after[n]), 'and it is not one already reported');
-      assert.equal((await suspended()).length, n);
-      assert.equal(await p6.locator('[data-testid=grade-good]').count(), 1, 'same card, still showing the answer');
+      assert.match(await p6.textContent('#toast'), /no other recording/);
+      await p6.waitForFunction((prev) => window.__clf.app.session.cardId !== prev, id);
+      assert.equal((await suspended()).length, reportedBefore + w.clips.length);
+      ok(`${w.s}: each report plays the next of ${w.clips.length} voice(s), then the word is left out`);
     }
-    await p6.click('[data-testid=report-audio]');
-    assert.equal((await suspended()).length, several.clips.length - 1, 'a double tap reports one voice');
-    await report();
-    assert.match(await p6.textContent('#toast'), /no other recording/);
-    assert.equal(await p6.locator('[data-testid=replay], [data-testid=transport], [data-testid=report-audio]').count(), 0, 'no voice left: no audio controls');
-    assert.equal((await p6.textContent('[data-testid=answer-hanzi]')).trim(), several.s, 'the card stays');
-    assert.equal((await played()).length, several.clips.length, 'nothing more is played');
-    ok(`${several.s}: each report plays the next of ${several.clips.length} voices, then the audio goes away`);
-    await p6.click('[data-testid=grade-good]');
-    await p6.waitForFunction((s) => document.querySelector('[data-testid=word-front]')?.textContent.trim() === s, single.s);
-    await p6.click('[data-testid=reveal]');
-    assert.ok(await fits(), 'no scrolling on the back on a small phone');
-    await report();
-    assert.match(await p6.textContent('#toast'), /no other recording/);
-    assert.equal(await p6.locator('[data-testid=replay], [data-testid=transport], [data-testid=report-audio]').count(), 0);
-    assert.ok(await p6.isVisible('[data-testid=grade-good]') && await p6.isVisible('[data-testid=meaning]'), 'the back stays, ready to grade');
-    const logged = await p6.evaluate(() => window.__clf.debug());
-    assert.equal(logged.reviews, several.clips.length + 2, 'every report is logged');
-    ok(`${single.s}: reporting the only recording on the back removes the audio`);
+    assert.equal((await p6.evaluate(() => window.__clf.debug())).reviews, several.clips.length + single.clips.length, 'every report is logged');
     // Settings hands the reports over as text: they are stored in this browser only.
     await p6.evaluate(() => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
@@ -671,7 +654,7 @@ async function main() {
     await p7.waitForFunction(() => !window.__same && window.__clf?.app);
     assert.match(await toastText(p7), /latest version/);
     ok('a full pull at the top reloads the app and says it is up to date');
-    await p7.goto(url + '#/study/words');
+    await p7.goto(url + '#/study/listen');
     await p7.waitForSelector('[data-testid=study]');
     assert.ok(await clearOfEdge('[data-testid=study-back]'), 'nor the back button while studying');
     await mark();
@@ -720,7 +703,7 @@ async function main() {
         await p8.waitForSelector('main > .screen');
         controls += await reachable(hash || 'home');
       }
-      for (const mode of ['words', 'listen', 'sentences']) {
+      for (const mode of ['listen', 'sentences']) {
         await p8.goto(`${url}#/study/${mode}`);
         await p8.waitForSelector('.actions .btn');
         controls += await reachable(`${mode} front`);
