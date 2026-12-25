@@ -63,13 +63,10 @@ function bar(total, ear, sight = 0) {
   return h('div', { class: 'bar', 'aria-hidden': 'true' }, part(ear, 'ear'), part(sight, 'sight'));
 }
 
-/** All words, "46 by ear + 699 by sight / 11,051", then the same for each level: ear out of total. */
+/** All words, "46/11,051 words by ear", then the same for each level: ear out of total. */
 function wordProgress({ ear, sight, total, levels }) {
   return [
-    h('p', { class: 'small legend' },
-      h('strong', { class: 'ear', 'data-testid': 'stat-ear' }, num(ear)), ' by ear + ',
-      h('strong', { class: 'sight', 'data-testid': 'stat-sight' }, num(sight)), ' by sight / ',
-      h('strong', { 'data-testid': 'stat-words' }, num(total))),
+    h('p', { class: 'small' }, h('strong', { 'data-testid': 'stat-ear' }, `${num(ear)}/${num(total)}`), ' words by ear'),
     bar(total, ear, sight),
     h('div', { class: 'levels', 'data-testid': 'word-levels' }, levels.map((l) => {
       const pct = (100 * l.ear) / l.total;

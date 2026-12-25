@@ -230,11 +230,9 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .tile p strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .tile .bar { display: flex; height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
 .tile .bar span { height: 100%; }
-/* Passed by ear, and (lighter) known by sight only: the same two colours in the bars and the legend. */
-.tile .bar .ear, .legend .ear::before { background: var(--accent); }
-.tile .bar .sight, .legend .sight::before { background: color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); }
-.legend strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.legend .ear::before, .legend .sight::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; }
+/* Passed by ear, and (lighter) known by sight only. */
+.tile .bar .ear { background: var(--accent); }
+.tile .bar .sight { background: color-mix(in srgb, var(--accent) 45%, var(--accent-soft)); }
 .levels { display: grid; grid-template-columns: max-content 1fr max-content max-content; gap: 1px 10px; align-items: center; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; }
 .level { display: contents; }
 .level > span { color: var(--muted); }

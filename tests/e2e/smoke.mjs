@@ -120,14 +120,14 @@ async function main() {
     const chain = await page.$$eval('.tiles > *', (els) => els.map((e) => [e.dataset.testid, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
     assert.deepEqual(chain.map((c) => c[0]), ['tile-listen', 'unlocks-link', 'tile-sentences']);
     assert.ok(chain.every((c, i) => !i || Math.abs(c[1] - chain[i - 1][2]) < 1), 'the line touches both cards');
-    assert.deepEqual([await page.textContent('[data-testid=stat-ear]'), await page.textContent('[data-testid=stat-sight]')], ['0', '0']);
+    assert.match(await page.textContent('[data-testid=tile-listen]'), /^词Words›0\/[\d,]+ words by ear/, 'one number: words by ear');
     const levelNames = await page.locator('[data-testid=word-levels] .level > span:first-child').allTextContents();
     if (hsk) {
       assert.deepEqual(levelNames.filter((l) => l !== 'Extra'), [1, 2, 3, 4, 5, 6, '7–9'].map((n) => `HSK ${n}`), 'a bar per HSK level');
       const counts = await page.locator('.level-count').allTextContents();
       assert.equal(counts[levelNames.indexOf('HSK 1')], `0/${hsk[1].length}`, 'with its word count');
       const sum = counts.reduce((n, c) => n + Number(c.split('/')[1].replace(/,/g, '')), 0);
-      assert.equal(await page.textContent('[data-testid=stat-words]'), sum.toLocaleString('en'), 'the total is the sum of the levels');
+      assert.equal(await page.textContent('[data-testid=stat-ear]'), `0/${sum.toLocaleString('en')}`, 'the total is the sum of the levels');
     }
     ok(`two modes; progress by level: ${levelNames.join(', ')}`);
 
@@ -483,8 +483,8 @@ async function main() {
     p3.on('pageerror', (e) => errors.push(e.message));
     await p3.goto(url + '#/');
     assert.match(await toastText(p3), /3 words carried over from Hack Chinese/);
-    const totals = async () => [await p3.textContent('[data-testid=stat-ear]'), await p3.textContent('[data-testid=stat-sight]')];
-    assert.deepEqual(await totals(), ['0', '4'], 'known by sight, nothing by ear yet');
+    const totals = async () => [(await p3.textContent('[data-testid=stat-ear]')).split('/')[0], await p3.evaluate(() => window.__clf.app.state.stats().words.sight)];
+    assert.deepEqual(await totals(), ['0', 4], 'known by sight, nothing by ear yet');
     await p3.click('[data-testid=start-listen]');
     await p3.waitForSelector('[data-testid=reveal]');
     const fresh = hsk ? 8 : 0;
@@ -519,7 +519,7 @@ async function main() {
     }
     await p3.goto(url + '#/');
     await p3.waitForSelector('[data-testid=tile-listen]');
-    const after = [String(3 + (fresh ? 1 : 0)), '1'];
+    const after = [String(3 + (fresh ? 1 : 0)), 1];
     assert.deepEqual(await totals(), after, 'they moved from sight to ear');
     await p3.reload();
     await p3.waitForSelector('[data-testid=tile-listen]');
