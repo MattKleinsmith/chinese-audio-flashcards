@@ -208,6 +208,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
 /* A line from one card into the next; the negative margins cancel the gap between cards. */
 .tile-link { position: relative; height: 40px; margin: -12px 0; display: grid; place-items: center; }
+@container app (max-height: 700px) { .tile-link { height: 27px; } }
 .tile-link::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--accent); }
 .tile-link-label {
   position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 999px;
@@ -228,8 +229,13 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .tile-go { flex: none; display: flex; align-items: center; gap: 6px; font-size: 1.8rem; line-height: 1; color: var(--accent-text); }
 .progress { display: flex; flex-direction: column; gap: 4px; }
 .progress strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.progress .bar { height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
-.progress .bar span { display: block; height: 100%; background: var(--accent); }
+.tile .bar { display: flex; height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
+.tile .bar span { height: 100%; background: var(--accent); }
+.tile .bar .extra { margin-left: 2px; opacity: 0.55; }
+.levels { display: grid; grid-template-columns: max-content 1fr max-content; gap: 1px 10px; align-items: center; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; }
+.level { display: contents; }
+.level > span { color: var(--muted); }
+.level strong { text-align: right; font-variant-numeric: tabular-nums; }
 .counts { margin: 0; font-size: 0.95rem; }
 .counts .due { font-weight: 700; color: var(--accent-text); }
 .counts .new { font-weight: 700; }

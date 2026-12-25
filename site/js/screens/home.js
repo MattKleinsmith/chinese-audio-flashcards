@@ -1,7 +1,7 @@
 // screens/home.js — home screen: empty state with import / HSK quick-start, or the mode
 // tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
-import { h, hskLevels } from '../util.js';
+import { h, hskLabel, hskLevels } from '../util.js';
 
 export const MODES = [
   { id: 'words', label: 'Read words', zh: '词' },
@@ -11,7 +11,7 @@ export const MODES = [
 
 const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M2.5 7 6 10.5 9.5 7"/></svg>';
 
-/** Joins the Hear words card to the Hear sentences card: passing words by ear unlocks sentences. */
+/** Joins a card to the next: passing a word by sight unlocks hearing it, and by ear its sentences. */
 function unlocksLink() {
   const label = h('span', { class: 'tile-link-label' }, 'unlocks');
   label.insertAdjacentHTML('beforeend', ARROW);
@@ -36,14 +36,14 @@ export function render(root, app) {
 
   const stats = state.stats();
   const totals = {
-    words: { done: stats.hsk.read, total: stats.hsk.total, label: 'HSK words passed by sight', testid: 'stat-sight' },
+    words: { done: stats.hsk.read, total: stats.hsk.total, extra: stats.hsk.extra, label: 'HSK words', testid: 'stat-sight' },
     listen: { done: stats.listen.passed, total: stats.listen.total, label: 'sight words passed by ear', testid: 'stat-listen' },
     sentences: { done: stats.sentencesUnlocked, total: stats.sentencesTotal, label: 'unlocked', testid: 'stat-sentences' },
   };
 
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
   for (const m of MODES) {
-    if (m.id === 'sentences') tiles.append(unlocksLink());
+    if (m !== MODES[0]) tiles.append(unlocksLink());
     const c = stats[m.id];
     const empty = c.due + c.new === 0;
     tiles.append(h('div', { class: 'tile', 'data-testid': `tile-${m.id}` },
@@ -63,14 +63,28 @@ export function render(root, app) {
             h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new || c.waiting || 0)), ' new',
             c.newLevels?.length ? ` (${hskLevels(c.newLevels)})` : null)),
         h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty && m.id === 'words' ? h('span', { class: 'small' }, 'Extra') : null, '›')),
-      progress(totals[m.id])));
+      progress(totals[m.id]),
+      m.id === 'words' ? levelBars(stats.hsk.levels) : null));
   }
   screen.append(tiles);
 }
 
-/** How far along a mode is overall: "596/10,902 HSK words passed by sight" over a thin bar. */
-function progress({ done, total, label, testid }) {
+/** One thin bar per HSK level: the share of its words passed by sight. */
+function levelBars(levels) {
+  return h('div', { class: 'levels', 'data-testid': 'hsk-levels' }, levels.map(({ level, read, total }) => {
+    const pct = (100 * read) / total;
+    return h('div', { class: 'level' },
+      h('span', {}, hskLabel(level)),
+      h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${pct}%` })),
+      h('strong', {}, read && pct < 1 ? '<1%' : `${Math.floor(pct)}%`));
+  }));
+}
+
+/** How far along a mode is overall: "597/10,902 HSK words + 148 extra" over a thin bar. */
+function progress({ done, total, extra = 0, label, testid }) {
+  const width = (n) => `width:${total ? (100 * n) / total : 0}%`;
   return h('div', { class: 'progress' },
-    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done.toLocaleString('en')}/${total.toLocaleString('en')}`), ` ${label}`),
-    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${total ? (100 * done) / total : 0}%` })));
+    h('p', { class: 'small' }, h('strong', { 'data-testid': testid }, `${done.toLocaleString('en')}/${total.toLocaleString('en')}`), ` ${label}`,
+      extra ? [' + ', h('strong', { 'data-testid': `${testid}-extra` }, extra.toLocaleString('en')), ' extra'] : null),
+    h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: width(done) }), extra ? h('span', { class: 'extra', style: width(extra) }) : null));
 }

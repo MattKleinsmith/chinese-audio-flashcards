@@ -237,8 +237,8 @@ test('unlockProgress counts unlocked sentences out of all, now and with other ca
 test('home totals: HSK words read out of the syllabus; words heard out of those read', () => {
   const read = (s) => reviewCard(`word:${wid(s)}`, 'word', wid(s), NOW + DAY);
   const cards = new Map([read('学习'), read('朋友'), ...heard('学习')]);
-  const st = queueStats(listenBase({ vocab: vocabOf('学习', '朋友', '老师'), cards, hskLevels: new Map([['学习', 1], ['老师', 1], ['喜欢', 1]]) }));
-  assert.deepEqual(st.hsk, { read: 1, total: 3 }, '朋友 is outside this syllabus, 老师 not read yet');
+  const st = queueStats(listenBase({ vocab: vocabOf('学习', '朋友', '老师'), cards, hskLevels: new Map([['学习', 1], ['老师', 1], ['喜欢', 2]]) }));
+  assert.deepEqual(st.hsk, { read: 1, total: 3, extra: 1, levels: [{ level: 1, read: 1, total: 2 }, { level: 2, read: 0, total: 1 }] }, '朋友 is outside this syllabus, 老师 not read yet');
   assert.deepEqual([st.listen.passed, st.listen.total], [1, 2]);
 });
 

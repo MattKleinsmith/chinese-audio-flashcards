@@ -50,7 +50,7 @@ without a recording cannot be tested by ear, so sentences count them as known on
 vocab.
 
 The home page shows how far along each mode is: HSK words passed by sight out of the whole syllabus
-(levels 1 to 9; words outside it are not counted), words passed by ear out of those passed by sight,
+(levels 1 to 9; words outside it are shown as *extra*), words passed by ear out of those passed by sight,
 and sentences unlocked out of all sentences.
 
 ### Tones that change in speech
