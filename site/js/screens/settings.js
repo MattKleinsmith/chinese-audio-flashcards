@@ -106,7 +106,7 @@ export function render(root, app) {
 
     h('section', { class: 'card' },
       h('h2', {}, 'Study'),
-      toggle(app, 'autoplay', 'Autoplay audio', 'Listening cards play when they appear, and words again with the answer; reading cards when the pinyin is shown'),
+      toggle(app, 'autoplay', 'Autoplay audio', 'Listening cards play when they appear; words also play with the answer'),
       select(app, 'rate', 'Sentence speed', RATES.map((r) => [r, r === 1 ? '1× (natural speed)' : `${r}× — pitch preserved`]), {
         parse: (v) => normaliseRate(v), onChange: (v) => app.player.setRate(v),
       }),
@@ -137,9 +137,9 @@ export function render(root, app) {
         h('label', { class: 'btn', for: 'restore-file', 'data-testid': 'restore-btn', 'aria-label': 'Restore from backup' }, 'Restore…', restoreInput))),
 
     h('section', { class: 'card' },
-      h('h2', {}, 'Local data & activity'),
+      h('h2', {}, 'Activity & local data'),
       h('p', { class: 'muted small' }, 'See what is stored in this browser, how big it is, and your recent reviews. Useful to confirm your progress is still here.'),
-      h('a', { class: 'btn block', href: '#/activity', 'data-testid': 'open-activity', 'aria-label': 'Open local data and activity' }, 'Local data & activity')),
+      h('a', { class: 'btn block', href: '#/activity', 'data-testid': 'open-activity', 'aria-label': 'Open activity and local data' }, 'Activity & local data')),
 
     h('section', { class: 'card danger' },
       h('h2', {}, 'Danger zone'),

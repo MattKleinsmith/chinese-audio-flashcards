@@ -2,7 +2,6 @@
 // tiles (read words / hear words / hear sentences) with due · new counts and overall progress. PLAN §5.2.
 
 import { h, hskLevels } from '../util.js';
-import { summariseReviews } from './activity.js';
 
 export const MODES = [
   { id: 'words', label: 'Read words', zh: '词' },
@@ -34,30 +33,6 @@ export function render(root, app) {
       note: stats.sentencesUnlocked ? null : 'Pass words in Hear words to unlock the first ones' },
   };
 
-  // "Today" line per tile, read back from the review log in IndexedDB (not from memory).
-  const todayEls = new Map();
-  const todayLine = (mode) => {
-    const el = h('p', { class: 'today small', 'data-testid': `today-${mode}` }, '');
-    todayEls.set(mode, el);
-    return el;
-  };
-  (async () => {
-    let reviews = [];
-    try { reviews = (await app.db.getAll('reviews')) || []; } catch { /* leave empty */ }
-    const prefix = { words: 'word:', listen: 'listen:', sentences: 'sentence:' };
-    for (const [mode, el] of todayEls) {
-      const mine = reviews.filter((r) => r && typeof r.cardId === 'string' && r.cardId.startsWith(prefix[mode]));
-      const sum = summariseReviews(mine, { dayStart: state.settings.dayStart, days: 1 });
-      const t = sum.today;
-      if (t.reviews) {
-        el.append(h('span', { class: 'today-count' }, 'Today: ',
-          h('strong', { 'data-testid': `today-reviews-${mode}` }, String(t.reviews)), ` review${t.reviews === 1 ? '' : 's'} · `,
-          h('strong', {}, String(t.cards)), ` card${t.cards === 1 ? '' : 's'}`));
-      } else {
-        el.remove();
-      }
-    }
-  })();
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
   for (const m of MODES) {
     const c = stats[m.id];
@@ -78,11 +53,9 @@ export function render(root, app) {
             h('span', { class: 'new', 'data-testid': `new-${m.id}` }, String(c.new || c.waiting || 0)), ' new',
             c.newLevels?.length ? ` (${hskLevels(c.newLevels)})` : null)),
         h('span', { class: 'tile-go', 'aria-hidden': 'true' }, empty ? h('span', { class: 'small' }, 'Extra') : null, '›')),
-      progress(totals[m.id]),
-      todayLine(m.id)));
+      progress(totals[m.id])));
   }
   screen.append(tiles);
-
 }
 
 /** How far along a mode is overall: "745/746 passed by sight" over a thin bar. */

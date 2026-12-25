@@ -71,7 +71,7 @@ export function render(root, app, [mode]) {
   // Per-card view state.
   let item = null; let card = null; let content = null; let clip = null;
   let spoken = []; // per syllable { p, said }, see sandhi.js
-  let revealed = false; let soundShown = false; let shownAt = 0; let busy = false;
+  let revealed = false; let shownAt = 0; let busy = false;
   // Hints on the front: how many syllables' pinyin are shown, and which of those also show
   // their character (tapped). Reset for every card.
   let hintCount = 0; let hintChars = new Set();
@@ -212,8 +212,8 @@ export function render(root, app, [mode]) {
   };
   const unsubscribe = player.onChange(setAudioState);
 
-  /** A word to read stays silent until its pinyin is shown: the sound is part of the answer. */
-  const audioReady = () => !!clip && (item?.kind !== 'word' || soundShown);
+  /** A word to read stays silent until the answer is shown: the sound is part of the answer. */
+  const audioReady = () => !!clip && (item?.kind !== 'word' || revealed);
 
   /** Play from the start. `rate` applies to words only; sentences keep the toggle's speed. */
   async function playCurrent(rate = 1) {
@@ -265,7 +265,7 @@ export function render(root, app, [mode]) {
     card = await state.ensureCard(item);
     clip = chooseClip(item.kind, content, card.state);
     if (!clip && item.kind !== 'word') { session.queue.splice(session.pos, 1); return showCard(); } // every clip was reported bad
-    revealed = false; soundShown = false;
+    revealed = false;
     hintCount = 0; hintChars = new Set();
     shownAt = Date.now();
     clock.run(!document.hidden);
@@ -275,7 +275,7 @@ export function render(root, app, [mode]) {
     if (!clip) { warm(3); return; }
     player.load(data.clipUrl(clip.file));
     setAudioState('idle');
-    if (item.kind === 'word') { /* plays with the pinyin */ } else if (settings.autoplay) playCurrent();
+    if (item.kind === 'word') { /* plays with the answer */ } else if (settings.autoplay) playCurrent();
     else setAudioState('blocked');
     preload(data.clipUrl(clip.file));
     warm(3);
@@ -295,9 +295,7 @@ export function render(root, app, [mode]) {
 
     if (!revealed) {
       cardArea.append(hintArea());
-      // Tapping anywhere on the lower half of the card reveals the answer.
-      cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: advance }));
-      actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': 'reveal', 'aria-label': 'Show answer', onclick: advance }, 'Show answer'));
+      renderShowAnswer();
       return;
     }
 
@@ -305,19 +303,23 @@ export function render(root, app, [mode]) {
     renderGrades();
   }
 
-  /** Characters → + pinyin and audio → + meaning. Each step adds below, so nothing moves. */
+  /** Characters → + pinyin, audio and meaning. The answer is added below, so nothing moves. */
   function renderReading() {
     const w = content;
     cardArea.classList.add('reading');
     cardArea.append(
-      ...wordHead(w, soundShown),
+      ...wordHead(w, revealed),
       ...(audioReady() ? [replayBtn, transport, badAudioBtn] : []),
       ...(revealed ? wordMeaning(w) : []));
     if (revealed) { renderGrades(); return; }
-    if (item.add && !soundShown) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
-    const label = soundShown ? 'Show meaning' : 'Show pinyin';
-    cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: advance }));
-    actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': soundShown ? 'reveal' : 'reveal-pinyin', 'aria-label': label, onclick: advance }, label));
+    if (item.add) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
+    renderShowAnswer();
+  }
+
+  /** The one step from front to answer: a button, or a tap anywhere on the lower half of the card. */
+  function renderShowAnswer() {
+    cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: showAnswer }));
+    actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': 'reveal', 'aria-label': 'Show answer', onclick: showAnswer }, 'Show answer'));
   }
 
   function renderGrades() {
@@ -364,23 +366,16 @@ export function render(root, app, [mode]) {
     if (hintCount < hintSyllables().length) { hintCount++; renderCard(); }
   }
 
-  /** Next step of the card: a word to read shows its pinyin before its meaning. */
-  function advance() {
+  /** Show the answer. Words, read or heard, play with it from the start; sentences do not. */
+  function showAnswer() {
     if (revealed || !item) return;
-    if (item.kind !== 'word' || soundShown) {
-      reveal();
-      // A word heard first is heard again with its characters in view, from the start.
-      if (item.kind === 'listen' && settings.autoplay) playCurrent();
-      return;
-    }
-    soundShown = true;
-    renderCard();
-    if (settings.autoplay) playCurrent();
+    reveal();
+    if (item.kind !== 'sentence' && settings.autoplay) playCurrent();
   }
 
   function reveal() {
     if (revealed || !item) return;
-    revealed = true; soundShown = true;
+    revealed = true;
     renderCard();
     updateCounter();
   }
@@ -711,7 +706,7 @@ export function render(root, app, [mode]) {
     if (e.key === 'Escape' && popover) { closePopover(); return; }
     if (e.ctrlKey || e.metaKey || !item) return;
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePlay(); }
-    else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); advance(); }
+    else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); showAnswer(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (audioReady() && !isWords) player.seekBy(-REWIND_STEPS[0]); }
     else if (e.key === 'r' || e.key === 'R') playCurrent();
     else if ((e.key === 'h' || e.key === 'H') && !revealed) { e.preventDefault(); showHint(); }

@@ -1,17 +1,20 @@
-// activity.js — "Local data" screen: what is stored in this browser, whether it is intact, and
-// what happened recently. Reached from Settings. Read-only; meant for peace of mind and
+// activity.js — "Activity" screen: what you did today and recently, then what is stored in this
+// browser and whether it is intact. Reached from the ≡ menu and Settings. Read-only; meant for peace of mind and
 // debugging ("is my progress still here after reinstalling / switching browsers?").
 //
 // Sections:
-//   1. Storage      — where the app runs (home-screen app or browser tab), IndexedDB mode,
-//                     persisted-storage grant, bytes used / quota, cached audio clips
-//   2. What's inside — vocab by source, cards by status, review log size, first/last review,
-//                     progress import record, app build, data bundle date
-//   3. Activity      — reviews per day for the last 14 days, and the last 40 reviews in full
+//   1. Activity      — today per mode, reviews per day for the last 14 days, the last 40 reviews
+//   2. Storage       — where the app runs (home-screen app or browser tab), IndexedDB mode,
+//                      persisted-storage grant, bytes used / quota, cached audio clips
+//   3. What's inside — vocab by source, cards by status, review log size, first/last review,
+//                      progress import record, app build, data bundle date
 
 import { h, clear, plural } from '../util.js';
 import { getMeta } from '../db.js';
 import { CLIP_CACHE } from '../audio.js';
+import { MODES } from './home.js';
+
+const CARD_PREFIX = { words: 'word:', listen: 'listen:', sentences: 'sentence:' };
 
 const fmtBytes = (n) => (n == null ? '?' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
@@ -46,14 +49,14 @@ function row(label, value, testid) {
 
 export function render(root, app) {
   const { state, data, db } = app;
-  const screen = h('div', { class: 'screen activity', 'data-testid': 'activity' }, h('h1', {}, 'Local data'));
+  const screen = h('div', { class: 'screen activity', 'data-testid': 'activity' }, h('h1', {}, 'Activity'));
   root.append(screen);
   const storage = h('section', { class: 'card' }, h('h2', {}, 'Storage'), h('p', { class: 'muted small' }, 'Loading…'));
   const inside = h('section', { class: 'card' }, h('h2', {}, 'What is stored here'));
-  const activity = h('section', { class: 'card' }, h('h2', {}, 'Activity'));
-  screen.append(storage, inside, activity);
+  const activity = h('section', { class: 'card' }, h('h2', {}, 'Reviews'));
+  screen.append(activity, storage, inside);
 
-  // ---- 1. Storage --------------------------------------------------------------------------
+  // ---- 2. Storage --------------------------------------------------------------------------
   (async () => {
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     let estimate = null; let persisted = null; let clipCount = null; let clipBytes = null;
@@ -81,7 +84,7 @@ export function render(root, app) {
       h('p', { class: 'muted small' }, 'On a fresh phone this page shows 0 words and no reviews. If your counts are here after reinstalling or reopening, your progress survived.'));
   })();
 
-  // ---- 2. What's inside -------------------------------------------------------------------
+  // ---- 3. What's inside -------------------------------------------------------------------
   (async () => {
     const vocab = [...state.vocab.values()];
     const bySource = {};
@@ -106,8 +109,12 @@ export function render(root, app) {
       row('App build', app.buildSha || 'dev', 'ls-build'),
       row('Site version', (() => { const v = app.siteVersion?.(); return v ? (v.modified ? new Date(v.modified).toLocaleString() : v.etag) : 'unknown'; })(), 'ls-site'));
 
-    // ---- 3. Activity ----------------------------------------------------------------------
-    activity.append(row('Today', `${sum.today.reviews} reviews · ${sum.today.cards} cards · ${sum.today.again} again`, 'ls-today'));
+    // ---- 1. Activity ----------------------------------------------------------------------
+    const todayText = (t) => (t.reviews ? `${plural(t.reviews, 'review')} · ${plural(t.cards, 'card')} · ${t.again} again` : 'none');
+    activity.append(h('h3', {}, 'Today'), ...MODES.map((m) => {
+      const mine = reviews.filter((r) => typeof r?.cardId === 'string' && r.cardId.startsWith(CARD_PREFIX[m.id]));
+      return row(m.label, todayText(summariseReviews(mine, { dayStart: state.settings.dayStart, days: 1 }).today), `today-${m.id}`);
+    }), row('Total', todayText(sum.today), 'ls-today'));
     const table = h('table', { class: 'plain', 'data-testid': 'ls-days' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Day'), h('th', {}, 'Reviews'), h('th', {}, 'Cards'), h('th', {}, 'Again'))),
       h('tbody', {}, sum.days.map((d) => h('tr', { class: d.reviews ? '' : 'muted' }, h('td', {}, d.day), h('td', {}, String(d.reviews)), h('td', {}, String(d.cards)), h('td', {}, String(d.again))))));

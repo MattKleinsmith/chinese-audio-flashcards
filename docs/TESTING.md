@@ -43,8 +43,8 @@ No export file? Use *Quick start with HSK levels*: tick HSK 1 (and 2), then tap 
 ## 4. Study words
 
 1. Home → tap **Read words**.
-2. **Read words**: the card shows the characters, silently. *Show pinyin* adds the pinyin and plays the
-   recording; *Show meaning* adds the definition and the grade buttons. **Hear words** and **Hear
+2. **Read words**: the card shows the characters, silently. *Show answer* adds the pinyin,
+   the definition and the grade buttons, and plays the recording. **Hear words** and **Hear
    sentences** start with audio only; use those for the listening checks below. The clip should
    **play by itself** straight away. If the phone blocks autoplay, nothing
    plays until you tap the Play button.
