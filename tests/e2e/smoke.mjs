@@ -119,6 +119,8 @@ async function main() {
     assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
     assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Hear sentences›0\/[\d,]+ unlocked$/, 'the sentences card only shows how many are unlocked');
     assert.match(await page.textContent('[data-testid=tile-listen]'), /^听Hear words›0\/0 sight words passed by ear$/, 'the hear words card only shows how far it has caught up');
+    const [hear, link, sent] = await Promise.all(['tile-listen', 'unlocks-link', 'tile-sentences'].map((id) => page.locator(`[data-testid=${id}]`).boundingBox()));
+    assert.ok(Math.abs(hear.y + hear.height - link.y) < 1 && Math.abs(link.y + link.height - sent.y) < 1, 'a line joins Hear words to Hear sentences');
     assert.equal(await page.textContent('[data-testid=stat-sight]'), `0/${hsk ? new Set(Object.values(hsk).flat()).size.toLocaleString('en') : 0}`, 'read words counts towards the whole syllabus');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));

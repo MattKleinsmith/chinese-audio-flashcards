@@ -206,6 +206,14 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .empty-glyph { font-family: var(--font-zh); font-size: 72px; line-height: 1; color: var(--accent-text); margin: 8px auto; width: 120px; height: 120px; display: grid; place-items: center; background: var(--accent-soft); border-radius: 28px; }
 .tiles { display: grid; gap: 12px; grid-template-columns: 1fr; }
 .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px; }
+/* A line from one card into the next; the negative margins cancel the gap between cards. */
+.tile-link { position: relative; height: 40px; margin: -12px 0; display: grid; place-items: center; }
+.tile-link::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--accent); }
+.tile-link-label {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 1px 10px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent); font-size: 0.8rem; font-weight: 600;
+}
+.tile-link svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tile-head { display: flex; gap: 12px; align-items: center; }
 .tile-head h2 { margin: 0; }
 .tile-head p { margin: 0; }

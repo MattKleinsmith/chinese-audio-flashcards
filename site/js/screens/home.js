@@ -9,6 +9,15 @@ export const MODES = [
   { id: 'sentences', label: 'Hear sentences', zh: '句' },
 ];
 
+const ARROW = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M2.5 7 6 10.5 9.5 7"/></svg>';
+
+/** Joins the Hear words card to the Hear sentences card: passing words by ear unlocks sentences. */
+function unlocksLink() {
+  const label = h('span', { class: 'tile-link-label' }, 'unlocks');
+  label.insertAdjacentHTML('beforeend', ARROW);
+  return h('div', { class: 'tile-link', 'data-testid': 'unlocks-link' }, label);
+}
+
 export function render(root, app) {
   const { state } = app;
   const screen = h('div', { class: 'screen home' });
@@ -34,6 +43,7 @@ export function render(root, app) {
 
   const tiles = h('section', { class: 'tiles', 'aria-label': 'Study modes' });
   for (const m of MODES) {
+    if (m.id === 'sentences') tiles.append(unlocksLink());
     const c = stats[m.id];
     const empty = c.due + c.new === 0;
     tiles.append(h('div', { class: 'tile', 'data-testid': `tile-${m.id}` },
