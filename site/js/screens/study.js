@@ -296,8 +296,8 @@ export function render(root, app, [mode]) {
     if (!revealed) {
       cardArea.append(hintArea());
       // Tapping anywhere on the lower half of the card reveals the answer.
-      cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: reveal }));
-      actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': 'reveal', 'aria-label': 'Show answer', onclick: reveal }, 'Show answer'));
+      cardArea.append(h('div', { class: 'reveal-zone', 'data-testid': 'reveal-zone', 'aria-hidden': 'true', onclick: advance }));
+      actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': 'reveal', 'aria-label': 'Show answer', onclick: advance }, 'Show answer'));
       return;
     }
 
@@ -367,7 +367,12 @@ export function render(root, app, [mode]) {
   /** Next step of the card: a word to read shows its pinyin before its meaning. */
   function advance() {
     if (revealed || !item) return;
-    if (item.kind !== 'word' || soundShown) { reveal(); return; }
+    if (item.kind !== 'word' || soundShown) {
+      reveal();
+      // A word heard first is heard again with its characters in view, from the start.
+      if (item.kind === 'listen' && settings.autoplay) playCurrent();
+      return;
+    }
     soundShown = true;
     renderCard();
     if (settings.autoplay) playCurrent();

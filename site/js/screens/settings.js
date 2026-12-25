@@ -106,7 +106,7 @@ export function render(root, app) {
 
     h('section', { class: 'card' },
       h('h2', {}, 'Study'),
-      toggle(app, 'autoplay', 'Autoplay audio', 'Listening cards play when they appear, reading cards when the pinyin is shown'),
+      toggle(app, 'autoplay', 'Autoplay audio', 'Listening cards play when they appear, and words again with the answer; reading cards when the pinyin is shown'),
       select(app, 'rate', 'Sentence speed', RATES.map((r) => [r, r === 1 ? '1× (natural speed)' : `${r}× — pitch preserved`]), {
         parse: (v) => normaliseRate(v), onChange: (v) => app.player.setRate(v),
       }),

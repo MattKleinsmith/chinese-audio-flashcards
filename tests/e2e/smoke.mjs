@@ -246,7 +246,18 @@ async function main() {
     assert.equal(await page.textContent('[data-testid=summary-done]'), '1');
     assert.match(await page.textContent('[data-testid=summary-time]'), /[1-9]/, 'time spent is shown');
     await page.click('[data-testid=keep-going]');
+    await page.waitForSelector('[data-testid=reveal]');
+    await page.waitForTimeout(300);
+    const heard = await page.evaluate(() => {
+      window.__starts = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { window.__starts.push([this.src, this.currentTime]); return play.call(this); };
+      return document.querySelector('audio').src;
+    });
     await page.click('[data-testid=reveal]');
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => window.__starts), [[heard, 0]], 'showing the word plays the same recording once more, from the start');
+    ok('hearing a word: it plays again when the answer is shown');
     await page.click('[data-testid=grade-good]');
     await page.waitForSelector('[data-testid=reveal]');
     await page.evaluate(() => history.back());
