@@ -122,7 +122,8 @@ async function main() {
     const chain = await page.$$eval('.tiles > *', (els) => els.map((e) => [e.dataset.testid, e.getBoundingClientRect().top, e.getBoundingClientRect().bottom]));
     assert.deepEqual(chain.map((c) => c[0]), ['tile-words', 'unlocks-link', 'tile-listen', 'unlocks-link', 'tile-sentences']);
     assert.ok(chain.every((c, i) => !i || Math.abs(c[1] - chain[i - 1][2]) < 1), 'the lines touch the cards: read → hear → sentences');
-    if (hsk) assert.deepEqual(await page.locator('[data-testid=hsk-levels] .level > span').allTextContents(), [1, 2, 3, 4, 5, 6, '7–9'].map((n) => `HSK ${n}`), 'a bar per HSK level');
+    if (hsk) assert.deepEqual(await page.locator('[data-testid=hsk-levels] .level > span:first-child').allTextContents(), [1, 2, 3, 4, 5, 6, '7–9'].map((n) => `HSK ${n}`), 'a bar per HSK level');
+    if (hsk) assert.equal(await page.locator('.level-count').first().textContent(), `0/${hsk[1].length}`, 'with its word count');
     assert.equal(await page.textContent('[data-testid=stat-sight]'), `0/${hsk ? new Set(Object.values(hsk).flat()).size.toLocaleString('en') : 0}`, 'read words counts towards the whole syllabus');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));

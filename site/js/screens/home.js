@@ -69,13 +69,14 @@ export function render(root, app) {
   screen.append(tiles);
 }
 
-/** One thin bar per HSK level: the share of its words passed by sight. */
+/** One thin bar per HSK level: its words passed by sight, as a count and a share. */
 function levelBars(levels) {
   return h('div', { class: 'levels', 'data-testid': 'hsk-levels' }, levels.map(({ level, read, total }) => {
     const pct = (100 * read) / total;
     return h('div', { class: 'level' },
       h('span', {}, hskLabel(level)),
       h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', { style: `width:${pct}%` })),
+      h('span', { class: 'level-count' }, `${read.toLocaleString('en')}/${total.toLocaleString('en')}`),
       h('strong', {}, read && pct < 1 ? '<1%' : `${Math.floor(pct)}%`));
   }));
 }

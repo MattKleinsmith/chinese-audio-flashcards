@@ -1,7 +1,7 @@
 // screens/settings.js — study settings, theme, backup/restore, danger zone and About
 // (audio sources with licences and links, app version, data build date). PLAN §5.8.
 
-import { h, hskLabel, downloadJSON, ymd, readFileText, plural } from '../util.js';
+import { h, downloadJSON, ymd, readFileText, plural } from '../util.js';
 import { RATES, normaliseRate } from '../audio.js';
 import { reportedClips } from '../queue.js';
 import { screenReport } from '../screen.js';
@@ -116,8 +116,7 @@ export function render(root, app) {
       toggle(app, 'showTraditional', 'Show traditional characters'),
       toggle(app, 'showTranslation', 'Show machine translation of sentences', 'Also switchable on each card; word meanings are from CC-CEDICT'),
       select(app, 'threshold', 'Words not yet passed by ear, per sentence', [[0, '0 (only passed words)'], [1, '1'], [2, '2']]),
-      number(app, 'newWords', 'New words per day', 0, 500, 'Shown once all due words are reviewed. Picks words that unlock sentences, lowest HSK level first'),
-      select(app, 'newWordLevel', 'New words start at', [1, 2, 3, 4, 5, 6, 7].map((n) => [n, hskLabel(n)]), { hint: 'Levels follow the November 2025 HSK 3.0 syllabus' }),
+      number(app, 'newWords', 'New words per day', 0, 500, 'Shown once all due words are reviewed. Finishes each HSK level before the next, words that unlock sentences first'),
       number(app, 'newListening', 'New words to hear per day', 0, 500, 'Words you can read, tested by ear. Tracked separately from reading'),
       number(app, 'newSentences', 'New sentences per day', 0, 500),
       number(app, 'sessionSize', 'Cards per session', 1, 500),

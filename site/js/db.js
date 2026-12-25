@@ -28,7 +28,6 @@ export const DEFAULT_SETTINGS = {
   showSpacing: false,
   threshold: 0,
   newWords: 8,
-  newWordLevel: 2,
   newListening: 20,
   newSentences: 10,
   sessionSize: 20,

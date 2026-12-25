@@ -63,11 +63,10 @@ syllable is struck through and the spoken one follows it. Words use the standard
 
 - **Reviews come first.** No new word is shown while any word is due.
 - **New words per day** is set in Settings (default 8) and applies once the reviews are done.
-- **Which new words:** only words that unlock a sentence, meaning the one word missing from a sentence
-  you otherwise know. Among those, the lowest HSK level goes first, starting at *New words start at*
-  (default HSK 2), then the word that unlocks the most sentences. When no word unlocks a sentence by
-  itself, the app picks from the sentences that are closest to unlocking. A new word joins your vocab
-  when you first grade it.
+- **Which new words:** the lowest HSK level you have not finished, until every word in it is
+  introduced; then the next level. Within a level, words that unlock the most sentences (the one word
+  missing from a sentence you otherwise know) go first. A new word joins your vocab when you first
+  grade it.
 - **HSK levels** follow the current HSK 3.0 syllabus (November 2025; first exams 13 December 2026).
   They live in `site/data/hsk.json`, built by `pipeline/build_hsk.py`.
 

@@ -36,7 +36,7 @@ test('a card reviewed more recently in the app is left alone; an older one is re
 });
 
 const DATA = new URL('../../site/data/', import.meta.url);
-test('real data: every carried-over word is studyable, and new HSK 2 words wait behind the reviews', { skip: !existsSync(new URL('user/progress.json', DATA)) }, () => {
+test('real data: every carried-over word is studyable, and new words wait behind the reviews', { skip: !existsSync(new URL('user/progress.json', DATA)) }, () => {
   const load = (f) => JSON.parse(readFileSync(new URL(f, DATA), 'utf8'));
   const data = new DataBundle(load('manifest.json'), load('words.json'), load('sentences.json'), './data/', load('dict.json'), load('hsk.json'));
   const real = load('user/progress.json');
@@ -58,5 +58,5 @@ test('real data: every carried-over word is studyable, and new HSK 2 words wait 
   assert.ok(before.due > 200, `${before.due} due`);
   assert.deepEqual([before.new, before.waiting], [0, 8]);
   for (const c of plan.cards) c.state.due = at + 30 * DAY;
-  assert.partialDeepStrictEqual(queueStats(input).words, { due: 0, new: 8, waiting: 0 });
+  assert.partialDeepStrictEqual(queueStats(input).words, { due: 0, new: 8, waiting: 0, newLevels: [1] }, 'HSK 1 is finished first');
 });

@@ -154,14 +154,21 @@ const LOCKED = [
   sent('d', ['我', '学习', '经济']),
   sent('e', ['我', '喜欢', '火车', '电影']), // two words away, and 电影 is not an HSK word here
 ];
-const pick = (over = {}) => pickNewWords({ sentences: LOCKED, vocabSet: new Set(['喜欢', '学习', '好']), hskLevels: LEVELS, minLevel: 2, count: 10, ...over });
+const pick = (over = {}) => pickNewWords({ sentences: LOCKED, vocabSet: new Set(['喜欢', '学习', '好']), hskLevels: LEVELS, count: 10, ...over });
 
-test('new words: must unlock a sentence, lowest level first, then most sentences', () => {
-  assert.deepEqual(pick({ count: 3 }), [{ s: '飞机', unlocks: 2 }, { s: '图书馆', unlocks: 1 }, { s: '经济', unlocks: 1 }]);
-  assert.equal(pick({ count: 1, minLevel: 1 })[0].s, '学生');
+test('words to hear: must unlock a sentence, lowest level first, then most sentences', () => {
+  assert.deepEqual(pick({ count: 4 }), [{ s: '学生', unlocks: 1 }, { s: '飞机', unlocks: 2 }, { s: '图书馆', unlocks: 1 }, { s: '经济', unlocks: 1 }]);
 });
 
-test('new words: only when nothing is one word away does it look further', () => {
+test('new words to read: each HSK level is finished before the next, sentence or not', () => {
+  const hskLevels = new Map([...LEVELS, ['她们', 1], ['喜欢', 1], ['雪', 1], ['冰箱', 3]]); // 喜欢 is in the vocab already
+  assert.deepEqual(pick({ byLevel: true, hskLevels }).map((x) => [hskLevels.get(x.s), x.s, x.unlocks]), [
+    [1, '学生', 1], [1, '她们', 0], [1, '雪', 0], // no level 2 word before these, though 飞机 unlocks two sentences
+    [2, '飞机', 2], [2, '图书馆', 1], [2, '火车', 0], [3, '冰箱', 0], [4, '经济', 1]]);
+  assert.deepEqual(pick({ byLevel: true, hskLevels, eligible: (s) => s === '冰箱' }).map((x) => x.s), ['冰箱']);
+});
+
+test('words to hear: only when nothing is one word away does it look further', () => {
   assert.deepEqual(pick().at(-1), { s: '火车', unlocks: 0 });
   assert.deepEqual(pick({ eligible: (s) => s === '经济' }).map((x) => x.s), ['经济']);
 });
@@ -170,14 +177,15 @@ test('new words enter the queue with the daily cap, carry vocab data, and wait f
   const lookup = (s) => (LEVELS.has(s) ? { id: wid(s), s, t: s, p: 'x1', d: [], clips: [] } : undefined);
   const vocab = vocabOf('喜欢', '学习', '好');
   const cards = new Map(['喜欢', '学习'].map((s) => reviewCard(`word:${wid(s)}`, 'word', wid(s), NOW + 9 * DAY)));
-  const input = base({ sentences: LOCKED, vocab, cards, lookup, hskLevels: LEVELS, settings: { ...base().settings, newWords: 2, newWordLevel: 2 } });
+  const input = base({ sentences: LOCKED, vocab, cards, lookup, hskLevels: LEVELS, settings: { ...base().settings, newWords: 3 } });
   assert.deepEqual(buildQueue(input), [
+    { cardId: `word:${wid('学生')}`, kind: 'word', ref: wid('学生'), add: { s: '学生', p: 'x1' }, unlocks: 1 },
     { cardId: `word:${wid('飞机')}`, kind: 'word', ref: wid('飞机'), add: { s: '飞机', p: 'x1' }, unlocks: 2 },
     { cardId: `word:${wid('图书馆')}`, kind: 'word', ref: wid('图书馆'), add: { s: '图书馆', t: '圖書館' }, unlocks: 1 },
   ]);
   cards.get(`word:${wid('学习')}`).state.due = NOW - DAY;
   assert.deepEqual(buildQueue(input).map((c) => c.ref), [wid('学习')]);
-  assert.partialDeepStrictEqual(queueStats(input).words, { due: 1, new: 0, waiting: 2 });
+  assert.partialDeepStrictEqual(queueStats(input).words, { due: 1, new: 0, waiting: 3 });
 });
 
 test('words without a recording are studied too; words marked known never are', () => {

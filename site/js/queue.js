@@ -23,7 +23,7 @@
 //   words: Array<word>          words.json
 //   sentences: Array<sentence>  sentences.json
 //   cards: Map<cardId, { cardId, kind, ref, state, suspended?, introducedAt? }>
-//   settings: { newWords, newListening, newWordLevel, newSentences, threshold, sessionSize, dayStart }
+//   settings: { newWords, newListening, newSentences, threshold, sessionSize, dayStart }
 //   lookup: (s, t) → entry      optional; resolves words that have no audio (text cards)
 //   hskLevels: Map<s, level>    optional; the words that may be introduced as new
 //   suspendedClips: Set<clipKey>   (clip.id, or clip.file for sentence clips)
@@ -44,7 +44,7 @@ const ALWAYS_KNOWN_SET = new Set(ALWAYS_KNOWN);
 const UNKNOWN_HISTORY_DAYS = 3650; // a vocab word never reviewed scores like "10 years ago"
 
 export const DEFAULT_QUEUE_SETTINGS = {
-  newWords: 8, newWordLevel: 2, newListening: 20, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4,
+  newWords: 8, newListening: 20, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4,
 };
 
 /** Key used to suspend a clip ("Report bad audio"). */
@@ -125,14 +125,15 @@ export function isSentenceUnlocked(sentence, vocabSet, threshold = 0, anchors = 
 }
 
 /**
- * Choose up to `count` brand-new words to teach, one at a time:
- *   1. only words that unlock a sentence, i.e. the sole missing word of a locked sentence
- *      (if nothing is one word away, words from the sentences that are closest);
- *   2. lowest HSK level first, starting at settings.newWordLevel;
- *   3. within a level, the word that unlocks the most sentences.
- * Each pick counts as known for the next one, so a batch can build towards a sentence together.
+ * Choose up to `count` words to introduce, one at a time. Two orders:
+ *   byLevel   (new words to read) finish each HSK level before the next. Every word of the level
+ *             counts, in a sentence or not; within it, those that unlock a sentence come first.
+ *   otherwise (words to hear) only words that unlock a sentence, or bring one closest; among
+ *             equals, the lowest HSK level first.
+ * Ties go to the word that unlocks the most sentences. Each pick counts as known for the next one,
+ * so a batch can build towards a sentence together.
  */
-export function pickNewWords({ sentences, vocabSet, hskLevels, minLevel = 1, threshold = 0, count, eligible = () => true }) {
+export function pickNewWords({ sentences, vocabSet, hskLevels, byLevel = false, threshold = 0, count, eligible = () => true }) {
   const locked = [];
   for (const s of sentences) {
     const unknown = new Set(sentenceTokens(s).filter((tok) => !isKnownToken(tok, vocabSet)));
@@ -140,17 +141,26 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, minLevel = 1, thr
   }
   const ok = new Map();
   const usable = (tok) => {
-    if (!ok.has(tok)) ok.set(tok, (hskLevels.get(tok) || 0) >= Math.max(1, minLevel) && eligible(tok));
+    if (!ok.has(tok)) ok.set(tok, (hskLevels.get(tok) || 0) >= 1 && eligible(tok));
     return ok.get(tok);
   };
+  // byLevel: the words still to learn, level by level; a level is used up before the next one opens.
+  const levels = byLevel ? [...new Set(hskLevels.values())].filter((l) => l >= 1).sort((a, b) => a - b) : [];
+  const remaining = (level) => [...hskLevels].filter(([s, l]) => l === level && !vocabSet.has(s) && usable(s)).map(([s]) => s);
+  let pool = null; // Set of the words that may be picked now, or null for any
   const picks = [];
   while (picks.length < count) {
+    if (byLevel) {
+      while (!pool?.size && levels.length) pool = new Set(remaining(levels.shift()));
+      if (!pool?.size) break;
+    }
     const best = new Map(); // word → { away, n }: n sentences that are `away` words from unlocking
+    for (const s of pool || []) best.set(s, { away: Infinity, n: 0 });
     for (const unknown of locked) {
       const away = unknown.size - threshold;
       if (away < 1) continue;
       for (const tok of unknown) {
-        if (!usable(tok)) continue;
+        if (pool ? !pool.has(tok) : !usable(tok)) continue;
         const b = best.get(tok);
         if (!b || away < b.away) best.set(tok, { away, n: 1 });
         else if (away === b.away) b.n++;
@@ -167,6 +177,7 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, minLevel = 1, thr
     if (!top) break;
     const [s, { away, n }] = top;
     picks.push({ s, unlocks: away === 1 ? n : 0 });
+    pool?.delete(s);
     for (const unknown of locked) unknown.delete(s);
   }
   return picks;
@@ -297,7 +308,7 @@ function analyse(input) {
   if (newW.length < capW && input.hskLevels) {
     const picks = pickNewWords({
       sentences: goodSentences,
-      vocabSet, hskLevels: input.hskLevels, minLevel: settings.newWordLevel, threshold: settings.threshold, count: capW - newW.length,
+      vocabSet, hskLevels: input.hskLevels, byLevel: true, threshold: settings.threshold, count: capW - newW.length,
       eligible: (s) => {
         const w = resolve(s);
         if (!w || exclude.has(`word:${w.id}`)) return false;
