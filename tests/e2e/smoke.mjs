@@ -115,9 +115,11 @@ async function main() {
     await page.waitForFunction(() => location.hash === '#/settings' && document.getElementById('nav-menu-items').hidden);
     await page.goto(url + '#/');
     await page.waitForSelector('[data-testid=tile-words]');
-    assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/[1-9]\d*$/, 'listening starts from zero');
+    assert.match(await page.textContent('[data-testid=stat-listen]'), /^0\/0$/, 'nothing to catch up with by ear before a word is passed by sight');
     assert.equal((await page.textContent('[data-testid=stat-sentences]')).trim().split('/')[0], '0', 'no sentences before any word is passed by ear');
-    assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Hear sentences›0\/\d+ unlocked$/, 'the sentences card only shows how many are unlocked');
+    assert.match(await page.textContent('[data-testid=tile-sentences]'), /^句Hear sentences›0\/[\d,]+ unlocked$/, 'the sentences card only shows how many are unlocked');
+    assert.match(await page.textContent('[data-testid=tile-listen]'), /^听Hear words›0\/0 sight words passed by ear$/, 'the hear words card only shows how far it has caught up');
+    assert.equal(await page.textContent('[data-testid=stat-sight]'), `0/${hsk ? new Set(Object.values(hsk).flat()).size.toLocaleString('en') : 0}`, 'read words counts towards the whole syllabus');
     const due = Number(await page.textContent('[data-testid=due-words]'));
     const fresh = Number(await page.textContent('[data-testid=new-words]'));
     assert.ok(due + fresh > 0, `words due+new = ${due}+${fresh}`);

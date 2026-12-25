@@ -49,6 +49,10 @@ per day* (default 20), starting with those that complete a sentence you can alre
 without a recording cannot be tested by ear, so sentences count them as known once they are in your
 vocab.
 
+The home page shows how far along each mode is: HSK words passed by sight out of the whole syllabus
+(levels 1 to 9; words outside it are not counted), words passed by ear out of those passed by sight,
+and sentences unlocked out of all sentences.
+
 ### Tones that change in speech
 
 Where speech replaces the written tone (不用 bù → bú, 一起 yī → yì, 可以 kě → ké), the written

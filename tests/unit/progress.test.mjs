@@ -50,7 +50,9 @@ test('real data: every carried-over word is studyable, and new HSK 2 words wait 
   const input = { vocab: new Map(plan.vocab.map((v) => [v.s, v])), cards, words: data.words, sentences: data.sentences,
     lookup: (s, t) => data.lookup(s, t), hskLevels: data.hskLevels, nowMs: at, settings: {} };
   const { listen, sentencesUnlocked } = queueStats(input);
-  assert.equal(listen.total, input.vocab.size, 'every carried-over word can be tested by ear');
+  const read = plan.vocab.filter((v) => v.known || cards.get(`word:${data.wordId(v.s, v.t)}`)?.state.status === 'review').length;
+  assert.ok(read > 700);
+  assert.equal(listen.total, read, 'every word passed by sight can be tested by ear');
   assert.deepEqual([listen.passed, listen.new, sentencesUnlocked], [0, 20, 0], 'listening starts from zero');
   const before = queueStats(input).words;
   assert.ok(before.due > 200, `${before.due} due`);
