@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Add word clips to the committed bundle: site/data/words.json, manifest.json and clips/words/.
 
-    python3 pipeline/add_word_clips.py picks.json
+    python3 pipeline/add_word_clips.py picks.json [entries.json]
 
 picks.json is a list of {"w": word, "src": key of SOURCES, "speaker": id, "key": unique part of the
 clip id, "path": audio file, "a": start s, "b": end s} (a/b optional: cut that span),
 or {"w": word, "drop": clip id} to remove a clip. A new cut of a clip needs a new "key": phones cache
 clips for good and remember reported ones by id.
+
+entries.json is {word: {"p": pinyin, "t": traditional, "d": [glosses]}} for words that are not in
+dict.json either (CC-CEDICT, through cedict.choose).
 
 Real recordings come first: a machine voice is added only to a word without a human clip, and is
 dropped as soon as one is added. Running it again with the same picks changes nothing. How the
@@ -72,10 +75,11 @@ def credit(src: str, words: list[dict]) -> str:
     return f" (speakers: {', '.join(k for k, _ in n.most_common())})"
 
 
-def main(picks_file: str) -> None:
+def main(picks_file: str, entries_file: str | None = None) -> None:
     dump = lambda p, x: p.write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")  # noqa: E731
     words = json.loads((DATA / "words.json").read_text(encoding="utf-8"))
     dic = json.loads((DATA / "dict.json").read_text(encoding="utf-8"))
+    entries = json.loads(Path(entries_file).read_text(encoding="utf-8")) if entries_file else {}
     manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
     by = {w["s"]: w for w in words}
     trad = {w["s"]: w["t"] for w in json.loads((DATA / "user" / "progress.json").read_text(encoding="utf-8"))["words"] if w.get("t")}
@@ -89,8 +93,8 @@ def main(picks_file: str) -> None:
         s, src = p["w"], p["src"]
         w = by.get(s)
         if w is None:
-            e = dic[s]
-            w = by[s] = {"id": word_id(s), "s": s, "t": trad.get(s, s), "p": e["p"].lower(), "d": e["d"][:3], "hsk": 0, "clips": []}
+            e = entries.get(s) or dic[s]
+            w = by[s] = {"id": word_id(s), "s": s, "t": trad.get(s) or e.get("t") or s, "p": e["p"].lower(), "d": e["d"][:3], "hsk": 0, "clips": []}
             words.append(w)
         human = [c for c in w["clips"] if c["src"] not in synthetic and c["id"] not in gone]
         if src in synthetic and human:
@@ -128,4 +132,4 @@ def main(picks_file: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])

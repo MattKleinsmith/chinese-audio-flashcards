@@ -20,5 +20,20 @@
   "玩游戏机": {"t": "玩遊戲機", "p": "wan2 you2 xi4 ji1", "d": ["to play video games (on a console)"]},
   "桃儿": {"t": "桃兒", "p": "tao2 r5", "d": ["peach"]},
   "汽水儿": {"t": "汽水兒", "p": "qi4 shui3 r5", "d": ["soda; soft drink"]},
-  "二姐": {"p": "er4 jie3", "d": ["second eldest sister"]}
+  "二姐": {"p": "er4 jie3", "d": ["second eldest sister"]},
+  "占比": {"p": "zhan4 bi3", "t": "佔比", "d": ["proportion", "share (of a total)"]},
+  "小偷儿": {"p": "xiao3 tou1 r5", "t": "小偷兒", "d": ["thief"]},
+  "新媒体": {"p": "xin1 mei2 ti3", "t": "新媒體", "d": ["new media"]},
+  "新能源": {"p": "xin1 neng2 yuan2", "d": ["new energy", "renewable energy source"]},
+  "上半场": {"p": "shang4 ban4 chang3", "t": "上半場", "d": ["first half (of a game)"]},
+  "下半场": {"p": "xia4 ban4 chang3", "t": "下半場", "d": ["second half (of a game)"]},
+  "不予": {"p": "bu4 yu3", "d": ["not to grant", "to refuse (to do sth)"]},
+  "两翼": {"p": "liang3 yi4", "t": "兩翼", "d": ["both wings", "both flanks"]},
+  "压轴": {"p": "ya1 zhou4", "t": "壓軸", "d": ["the highlight, saved for near the end of a show"]},
+  "口哨儿": {"p": "kou3 shao4 r5", "t": "口哨兒", "d": ["whistle"]},
+  "居于": {"p": "ju1 yu2", "t": "居於", "d": ["to be (in a certain position)", "to rank"]},
+  "来之不易": {"p": "lai2 zhi1 bu4 yi4", "t": "來之不易", "d": ["hard-won", "not easily come by"]},
+  "离谱儿": {"p": "li2 pu3 r5", "t": "離譜兒", "d": ["outrageous", "going too far"]},
+  "精彩纷呈": {"p": "jing1 cai3 fen1 cheng2", "t": "精彩紛呈", "d": ["full of brilliant things, one after another"]},
+  "致力于": {"p": "zhi4 li4 yu2", "t": "致力於", "d": ["to devote oneself to", "to work for"]}
 }
