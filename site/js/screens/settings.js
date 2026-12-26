@@ -165,7 +165,7 @@ export function render(root, app) {
 
     h('section', { class: 'card about', 'data-testid': 'about' },
       h('h2', {}, 'About'),
-      h('p', {}, 'Listening Cards (听力卡): listening reps on the Chinese words you already know. Real human recordings; the few words without one use a machine voice, marked on the card.'),
+      h('p', {}, 'Listening Cards (听力卡): listening reps on the Chinese words you already know. Real human recordings; words without one, most of them HSK 7–9, use a machine voice, marked on the card.'),
       h('h3', {}, 'Audio and data sources'),
       h('ul', { class: 'sources', 'data-testid': 'about-sources' }, sources,
         hasCedict ? null : h('li', {}, h('a', { href: 'https://www.mdbg.net/chinese/dictionary?page=cc-cedict', target: '_blank', rel: 'noopener' }, 'CC-CEDICT'), ' — CC BY-SA 4.0 · definitions')),

@@ -160,6 +160,13 @@ two characters, which would break `chars.length === cp.length === text.length`; 
    The originals, with the licence, author and source page of each, are on the branch `commons-audio`
    (never merge it into `main`, which is the live app); clip ids `c_ll_<n>_…` refer to `n` in the list.
 4. **Kokoro-82M v1.1-zh** (machine voice), only for words without a human clip, with the same check.
+   Very short texts come out with stray sounds at the start, so the voice reads the word at the end of
+   a phrase ("这个词是：…") and the word is cut out like an AISHELL-3 one (clip keys ending in `p`).
+   Each word gets one female and one male voice where both pass.
+
+The second batch (December 2026) went through every word of the HSK 3.0 list that had no clip:
+AISHELL-3 first (up to 30 sentences tried per word, at most 4 speakers kept), then Kokoro. Its
+entries come from CC-CEDICT, passed as `entries.json`.
 
 ## Full local build (not committed)
 
