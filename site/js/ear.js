@@ -97,7 +97,7 @@ export function attempts(reviews, featuresOf) {
     if (prev !== undefined && r.ts - prev < NEW_ATTEMPT) continue;
     const ref = r.cardId.slice('listen:'.length);
     const x = featuresOf(ref);
-    if (x) out.push({ ref, x, y: MISSED[r.grade] });
+    if (x) out.push({ ref, x, y: Math.max(MISSED[r.grade], Math.min(0.6, 0.2 * (r.replays || 0))) }); // replays: heard with effort
   }
   return out;
 }
@@ -109,7 +109,7 @@ export function hardSounds(model, samples, { max = 6, minTried = 4 } = {}) {
     for (const [k] of x) {
       if (k in PRIOR) continue;
       const c = n.get(k) || n.set(k, { sound: k, missed: 0, tried: 0, weight: model.w.get(k) || 0 }).get(k);
-      c.tried++; if (y) c.missed++;
+      c.tried++; if (y >= 0.5) c.missed++;
     }
   }
   return [...n.values()].filter((c) => c.tried >= minTried && c.missed >= 2 && c.weight > 0.1)

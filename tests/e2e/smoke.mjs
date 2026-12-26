@@ -188,6 +188,7 @@ async function main() {
     await page.waitForFunction(() => /^1$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     ok('graded Good; session count 1/…');
     assert.equal((await page.evaluate(() => window.__clf.debug())).reviews, 1);
+    assert.equal(await page.evaluate(() => window.__clf.app.state.reviews[0].replays), 3, 'two slow replays and one at natural speed are remembered');
     await page.click('[data-testid=undo]');
     await page.waitForFunction(() => /^0$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     await page.waitForSelector('[data-testid=answer-hanzi]');

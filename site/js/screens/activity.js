@@ -54,7 +54,7 @@ function earSection(state) {
   state.refitEar();
   const { model, samples } = state.ear;
   const { listen } = state.stats();
-  const missed = samples.filter((s) => s.y > 0).length;
+  const missed = samples.filter((s) => s.y >= 0.5).length;
   const sounds = hardSounds(model, samples);
   const name = (s) => (s.startsWith('-') ? `…${s.slice(1)}` : s.endsWith('-') ? `${s.slice(0, -1)}…` : s);
   return h('section', { class: 'card', 'data-testid': 'ear' }, h('h2', {}, 'Your ear'),
@@ -63,7 +63,7 @@ function earSection(state) {
     h('h3', {}, 'Sounds you miss most'),
     sounds.length
       ? h('ul', { class: 'log', 'data-testid': 'ear-sounds' }, sounds.map((s) => h('li', {}, h('strong', {}, name(s.sound)), h('span', { class: 'muted small' }, ` · missed ${s.missed} of ${plural(s.tried, 'word')}`))))
-      : h('p', { class: 'muted small' }, 'Nothing stands out yet. Press Again whenever you mishear a word; that is what this learns from.'),
+      : h('p', { class: 'muted small' }, 'Nothing stands out yet. This learns from the words you grade Again and the ones you play again.'),
     h('p', { class: 'muted small' }, 'Words you know by sight and are likely to mishear come first. The others wait for the date they had by sight.'));
 }
 

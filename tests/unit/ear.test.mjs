@@ -53,6 +53,15 @@ test('the first hearing of a word known by sight starts from its interval by sig
   assert.equal(gradeCard(missed, 'good', NOW, () => 0.5, 150).status, 'learning', 'only the very first answer uses it');
 });
 
+test('replays: the more a word is played again, the sooner it comes back and the riskier its sounds', () => {
+  const days = (n, grade = 'easy') => gradeCard(newCardState(NOW), grade, NOW, () => 0.5, 150, n).interval;
+  assert.deepEqual([0, 1, 2, 3, 20].map((n) => days(n)), [150, 105, 73, 51, 1]);
+  assert.equal(days(5, 'again') * DAY, MINUTE, 'learning steps stay as they are');
+  assert.equal(previewIntervals(newCardState(NOW), NOW, 150, 2).easy, '2.4mo');
+  const r = (ref, replays, grade = 'good') => ({ cardId: `listen:${ref}`, grade, ts: NOW, replays });
+  assert.deepEqual(attempts([r('a', 0), r('b', 1), r('c', 9), r('d', 1, 'again')], (ref) => ref).map((s) => s.y), [0, 0.2, 0.6, 1]);
+});
+
 test('words heard before this get the date they would have now, unless missed', () => {
   const card = (ref, over = {}) => ({ cardId: `listen:${ref}`, kind: 'listen', ref, state: { ...newCardState(NOW), status: 'review', interval: 4, due: NOW + 4 * DAY, reps: 2 }, ...over });
   const r = (ref, grade, ts = NOW) => ({ cardId: `listen:${ref}`, grade, ts });

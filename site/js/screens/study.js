@@ -74,6 +74,8 @@ export function render(root, app, [mode]) {
   // Hints on the front: how many syllables' pinyin are shown, and which of those also show
   // their character (tapped). Reset for every card.
   let hintCount = 0; let hintChars = new Set();
+  // Words: how often this one was played again by hand, a sign that it is hard to hear.
+  let replays = 0; let played = false;
 
   // ---- Static chrome --------------------------------------------------------------------------
   const counter = h('span', { class: 'session-count', 'data-testid': 'session-count', 'aria-label': 'Cards done this session' });
@@ -167,7 +169,7 @@ export function render(root, app, [mode]) {
   // Words: a button that replays the word once at 0.25×; everything else plays at natural speed.
   const slowBtn = isWords ? h('button', {
     class: 'tbtn', type: 'button', 'data-testid': 'speed-slow', 'aria-label': `Replay at ${SLOW_RATE}×`,
-    onclick: () => playCurrent(SLOW_RATE),
+    onclick: () => { countReplay(); playCurrent(SLOW_RATE); },
   }, `${SLOW_RATE}×`) : h('button', {
     class: 'tbtn speed-toggle', type: 'button', role: 'switch', 'data-testid': 'speed-slow', 'aria-label': `Slow down to ${SLOW_RATE}×`,
     onclick: () => setRate(player.rate === SLOW_RATE ? 1 : SLOW_RATE),
@@ -202,6 +204,7 @@ export function render(root, app, [mode]) {
   const setAudioState = (st) => {
     if (isWords && st === 'ended') player.setRate(1); // the slow replay is over
     const playing = st === 'playing' || st === 'loading';
+    if (st === 'playing') played = true;
     replayBtn.classList.toggle('playing', playing);
     replayBtn.classList.toggle('paused', st === 'paused');
     replayBtn.classList.toggle('blocked', st === 'blocked' || st === 'error');
@@ -219,8 +222,19 @@ export function render(root, app, [mode]) {
     const res = await player.play(data.clipUrl(clip.file));
     if (res === 'blocked') setAudioState('blocked');
   }
+  /** A word played again by hand comes back sooner; the grade buttons show it at once. */
+  function countReplay() {
+    if (!isWords || !item || !played) return;
+    replays++;
+    const labels = gradeLabels();
+    for (const g of GRADES) {
+      const btn = actions.querySelector(`[data-testid=grade-${g.id}]`);
+      if (btn) { btn.querySelector('.grade-ivl').textContent = labels[g.id]; btn.setAttribute('aria-label', `${g.label}, next in ${labels[g.id]}`); }
+    }
+  }
   async function togglePlay() {
     if (!clip) return;
+    if (player.state === 'ended') countReplay();
     const res = await player.toggle();
     if (res === 'blocked') setAudioState('blocked');
   }
@@ -272,6 +286,7 @@ export function render(root, app, [mode]) {
     if (!clip) { session.queue.splice(session.pos, 1); return showCard(); } // every clip was reported bad
     revealed = false;
     hintCount = 0; hintChars = new Set();
+    replays = 0; played = false;
     shownAt = Date.now();
     clock.run(!document.hidden);
     renderCard();
@@ -313,8 +328,10 @@ export function render(root, app, [mode]) {
   /** Days between reviews by sight, which the first hearing of a word starts from. */
   const sight = () => (item.kind === 'listen' ? state.sightInterval(item.ref) : 0);
 
+  const gradeLabels = () => previewIntervals(card.state, Date.now(), sight(), replays);
+
   function renderGrades() {
-    const labels = previewIntervals(card.state, Date.now(), sight());
+    const labels = gradeLabels();
     actions.append(h('div', { class: 'grades', role: 'group', 'aria-label': 'Grade your answer' },
       GRADES.map((g) => h('button', {
         class: `btn grade grade-${g.id}`, type: 'button', 'data-testid': `grade-${g.id}`,
@@ -375,9 +392,9 @@ export function render(root, app, [mode]) {
       const now = Date.now();
       const wasNew = !card.state || card.state.status === 'new';
       const before = item.kind === 'sentence' ? null : state.unlockProgress();
-      const next = { ...card, state: gradeCard(card.state, g, now, undefined, sight()) };
+      const next = { ...card, state: gradeCard(card.state, g, now, undefined, sight(), replays) };
       if (wasNew && !next.introducedAt) next.introducedAt = now;
-      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null };
+      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null, replays };
       await state.saveCard(next);
       // A new word joins the vocab as soon as it has been studied, which unlocks its sentences.
       if (item.add && !state.vocab.has(item.add.s)) {
@@ -385,6 +402,7 @@ export function render(root, app, [mode]) {
         entry.addedWord = item.add.s;
       }
       entry.reviewId = await state.logReview({ cardId: item.cardId, ts: now, grade: g, elapsedMs: now - shownAt,
+        ...(replays ? { replays } : {}),
         ...(hintCount ? { hints: hintCount, hintChars: hintChars.size } : {}) });
       session.done++;
       if (g === 'again') {
@@ -438,6 +456,7 @@ export function render(root, app, [mode]) {
       removeLater(entry.item.cardId); // refill() may have queued its next step
     } finally { busy = false; }
     await showCard();
+    replays = entry.replays || 0;
     reveal();
     app.toast(entry.kind === 'grade' ? 'Undid the last grade — grade it again' : 'Back to the skipped card', { ms: 2500 });
   }
@@ -461,6 +480,7 @@ export function render(root, app, [mode]) {
       player.stop();
       clip = chooseClip('listen', content, card.state);
       if (clip) { // same card, another voice
+        replays = 0; played = false;
         renderCard();
         app.toast('Thanks. Trying another voice', { ms: 2500 });
         playCurrent();
@@ -703,7 +723,7 @@ export function render(root, app, [mode]) {
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePlay(); }
     else if (e.key === 'Enter' && !revealed && e.target === document.body) { e.preventDefault(); showAnswer(); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (clip && !isWords) player.seekBy(-REWIND_STEPS[0]); }
-    else if (e.key === 'r' || e.key === 'R') playCurrent();
+    else if (e.key === 'r' || e.key === 'R') { countReplay(); playCurrent(); }
     else if ((e.key === 'h' || e.key === 'H') && !revealed) { e.preventDefault(); showHint(); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
     else if (e.key === 's' || e.key === 'S') slowBtn.click();

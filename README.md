@@ -82,6 +82,8 @@ all as if they were new wastes time, so (`site/js/ear.js`):
 
 - **The first hearing starts from the interval by sight.** Easy takes it over (5 months stays 5 months),
   Good takes half, Hard a tenth. Again sends the word through the learning steps like a new one.
+- **Playing a word again brings it back sooner.** Each replay (▶ or 0.25×) takes 30% off the days until
+  its next review, and counts as partly missed below.
 - **Likely misses are heard now, the rest on their old date.** A small logistic regression gives every
   word its chance of being misheard, from its sounds, its length, how many common words sound nearly the
   same and how well it is known by sight. It is refitted on the phone from the review log, so it moves

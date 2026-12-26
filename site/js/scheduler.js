@@ -72,6 +72,9 @@ function fuzzDays(days, rng) {
  */
 const FROM_SIGHT = { hard: 0.1, good: 0.5, easy: 1 };
 
+/** Playing a word again means it was hard to hear: each replay takes 30% off the days until the next review. */
+export const REPLAY_FACTOR = 0.7;
+
 /**
  * Apply a grade to a card state and return the NEW state (input is not mutated).
  * @param {object} state  card state (or null/undefined for a brand-new card)
@@ -79,8 +82,9 @@ const FROM_SIGHT = { hard: 0.1, good: 0.5, easy: 1 };
  * @param {number} nowMs  epoch ms of the review
  * @param {Function|number} [rng]  random source or numeric seed (fuzz)
  * @param {number} [sight]  days between reviews by sight, for a word to hear that is known by sight
+ * @param {number} [replays]  how many times the word was played again before grading
  */
-export function gradeCard(state, grade, nowMs = Date.now(), rng, sight = 0) {
+export function gradeCard(state, grade, nowMs = Date.now(), rng, sight = 0, replays = 0) {
   const g = normaliseGrade(grade);
   const r = toRng(rng);
   const s = { ...newCardState(nowMs), ...(state || {}) };
@@ -140,6 +144,7 @@ export function gradeCard(state, grade, nowMs = Date.now(), rng, sight = 0) {
       }
     }
   }
+  if (replays > 0 && next.status === 'review') next.interval = Math.max(1, Math.round(next.interval * REPLAY_FACTOR ** replays));
   next.due = nowMs + Math.round(next.interval * DAY);
   return next;
 }
@@ -155,9 +160,9 @@ export function formatInterval(days) {
 }
 
 /** Interval labels for each grade button (computed without fuzz). */
-export function previewIntervals(state, nowMs = Date.now(), sight = 0) {
+export function previewIntervals(state, nowMs = Date.now(), sight = 0, replays = 0) {
   const out = {};
-  for (const g of GRADES) out[g] = formatInterval(gradeCard(state, g, nowMs, () => 0.5, sight).interval);
+  for (const g of GRADES) out[g] = formatInterval(gradeCard(state, g, nowMs, () => 0.5, sight, replays).interval);
   return out;
 }
 
