@@ -107,15 +107,17 @@ h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
    elsewhere, because iOS can report a home-screen page taller than the screen, and whatever is
    laid out against that ends up out of reach. --app-max is the physical limit (screen.js).
    Inside <main>, use cqh and @container for heights. */
-.frame { position: fixed; inset: 0; max-height: var(--app-max, none); display: flex; flex-direction: column; background: var(--bg); }
+.frame { position: absolute; inset: 0; max-height: var(--app-max, none); display: flex; flex-direction: column; background: var(--bg); }
 main {
   flex: 1; min-height: 0; width: 100%; outline: none; position: relative; container: app / size;
   overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 main > * { width: 100%; max-width: 640px; margin: 0 auto; }
 
-/* iOS 26 fades and blurs the top of a home-screen app unless a solid fixed element touches the
-   top edge. This strip is that element; it has the page's colour, so it is not visible. */
+/* iOS 26 fades and blurs the top of a home-screen app, title included, unless a solid fixed element
+   touches the top edge. This strip is that element; it has the page's colour, so it is not visible.
+   Keep it the only fixed element, with the bars sticky below it: the blur came back when .frame was
+   fixed too. This cannot be reproduced in Chromium; check it on an iPhone. */
 .top-edge { display: none; }
 .standalone .top-edge {
   display: block; position: fixed; top: 0; left: 0; right: 0; height: max(12px, env(safe-area-inset-top)); background: var(--bg); z-index: 11;
@@ -137,7 +139,7 @@ main > * { width: 100%; max-width: 640px; margin: 0 auto; }
 
 /* ---- Top bar ------------------------------------------------------------------------------ */
 .topbar {
-  position: relative; flex: none; z-index: 10;
+  position: sticky; top: 0; flex: none; z-index: 10;
   display: flex; align-items: center; gap: 0.25rem;
   padding: calc(env(safe-area-inset-top) + 4px) 8px 4px;
   min-height: 56px;
@@ -285,7 +287,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* ---- Study --------------------------------------------------------------------------------- */
 .study { height: 100%; padding: 0; gap: 0; }
-.study-bar { display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; min-height: 56px; }
+.study-bar { position: sticky; top: 0; z-index: 10; background: var(--bg); display: flex; align-items: center; gap: 4px; padding: calc(env(safe-area-inset-top) + 4px) 8px 4px; min-height: 56px; }
 .mode-name { font-weight: 700; flex: 1; }
 .session-count { font-variant-numeric: tabular-nums; color: var(--muted); padding: 0 6px; }
 .icon-btn.undo { font-size: 1.4rem; min-width: 44px; }
