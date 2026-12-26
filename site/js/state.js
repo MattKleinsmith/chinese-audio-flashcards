@@ -4,7 +4,8 @@
 // thrown, so a flaky IndexedDB cannot break a study session).
 
 import { loadSettings, getMeta, setMeta, DEFAULT_SETTINGS, STORES } from './db.js';
-import { buildQueue, queueStats, unlockProgress } from './queue.js';
+import { buildQueue, queueStats, unlockProgress, sightInterval } from './queue.js';
+import { features, soundKey, fit, risk, attempts, replanHeard } from './ear.js';
 import { newCardState } from './scheduler.js';
 
 export const BACKUP_FORMAT = 'clf-backup';
@@ -21,6 +22,9 @@ export class AppState {
     this.cards = new Map();
     this.settings = { ...DEFAULT_SETTINGS };
     this.suspendedClips = new Set();
+    this.reviews = []; // the log, for the ear model
+    this.earSince = null; // see startEar()
+    this.ear = null; // { model, samples, risk(wordId) }, see refitEar()
   }
 
   /** Load everything from the DB into memory. */
@@ -32,7 +36,54 @@ export class AppState {
     this.cards = new Map(cards.map((c) => [c.cardId, c]));
     this.settings = await loadSettings(this.db);
     this.suspendedClips = new Set((await getMeta(this.db, 'suspendedClips')) || []);
+    this.reviews = (await safe(this.db.getAll('reviews'), 'load reviews')) || [];
+    this.earSince = (await getMeta(this.db, 'earSince')) ?? null;
+    this.refitEar();
     return this;
+  }
+
+  // ---- ear (ear.js): which words known by sight are likely to be misheard ---------------------
+
+  /** Days between reviews of a word by sight; 0 if it is not known by sight. */
+  sightInterval(ref) { return sightInterval(this.vocab.get(this.data.wordById(ref)?.s), this.cards.get(`word:${ref}`)); }
+
+  /**
+   * Once per device, after the progress import: words heard before first hearings took sight into
+   * account get the later date they would have now, and first hearings start to follow the dates by sight.
+   */
+  async startEar(now = Date.now()) {
+    if (this.earSince !== null) return;
+    const moved = replanHeard([...this.cards.values()], this.reviews, (ref) => this.sightInterval(ref));
+    for (const c of moved) this.cards.set(c.cardId, c);
+    await safe(this.db.putMany('cards', moved), 'reschedule heard words');
+    this.earSince = now;
+    await safe(setMeta(this.db, 'earSince', now), 'save ear start');
+    this.refitEar();
+  }
+
+  /** Learn from the log which sounds are missed. Runs whenever cards are queued, so it keeps up. */
+  refitEar() {
+    const common = new Map(); // how many words of the vocab and HSK 1–4 sound nearly the same
+    const pool = new Set(this.vocab.keys());
+    for (const [s, level] of this.data.hskLevels || []) if (level <= 4) pool.add(s);
+    this.soundKeys ??= new Map();
+    const keyOf = (w) => this.soundKeys.get(w.id) ?? this.soundKeys.set(w.id, soundKey(w.p)).get(w.id);
+    for (const s of pool) { const w = this.data.lookup(s); if (w) common.set(keyOf(w), (common.get(keyOf(w)) || 0) + 1); }
+    const cache = new Map();
+    const featuresOf = (ref) => {
+      if (cache.has(ref)) return cache.get(ref);
+      const w = this.data.wordById(ref); const days = this.sightInterval(ref);
+      const x = w && days ? features(w.p, days, Math.max(0, (common.get(keyOf(w)) || 1) - 1)) : null;
+      cache.set(ref, x);
+      return x;
+    };
+    const samples = attempts(this.reviews, featuresOf);
+    const model = fit(samples);
+    const risks = new Map();
+    this.ear = { model, samples, risk: (ref) => {
+      if (!risks.has(ref)) { const x = featuresOf(ref); risks.set(ref, x ? risk(model, x) : 1); }
+      return risks.get(ref);
+    } };
   }
 
   // ---- derived -------------------------------------------------------------------------------
@@ -48,12 +99,16 @@ export class AppState {
       hskLevels: this.data.hskLevels,
       settings: this.settings,
       suspendedClips: this.suspendedClips,
+      ear: this.ear && { risk: this.ear.risk, since: this.earSince ?? Date.now() },
       nowMs: Date.now(),
       ...extra,
     };
   }
 
-  buildQueue(mode, extra) { return buildQueue(this.queueInput(mode, extra)); }
+  buildQueue(mode, extra) {
+    if (mode === 'listen') this.refitEar();
+    return buildQueue(this.queueInput(mode, extra));
+  }
   stats() { return queueStats(this.queueInput('listen')); }
 
   /** Sentences unlocked now, out of all: { unlocked, total }. */
@@ -134,10 +189,18 @@ export class AppState {
   }
 
   /** Append to the review log; resolves to the row id (used by Undo) or undefined. */
-  async logReview(entry) { return safe(this.db.add('reviews', { ...entry }), 'log review'); }
+  async logReview(entry) {
+    const id = await safe(this.db.add('reviews', { ...entry }), 'log review');
+    this.reviews.push({ ...entry, id });
+    return id;
+  }
 
   /** Remove one review-log row (Undo). */
-  async deleteReview(id) { if (id !== undefined && id !== null) await safe(this.db.delete('reviews', id), 'delete review'); }
+  async deleteReview(id) {
+    if (id === undefined || id === null) return;
+    this.reviews = this.reviews.filter((r) => r.id !== id);
+    await safe(this.db.delete('reviews', id), 'delete review');
+  }
 
   async suspendClip(key) {
     this.suspendedClips.add(key);
@@ -176,6 +239,8 @@ export class AppState {
     await safe(this.db.clear('cards'), 'clear cards');
     await safe(this.db.clear('reviews'), 'clear reviews');
     this.cards.clear();
+    this.reviews = [];
+    this.refitEar();
   }
 
   async deleteAll() {

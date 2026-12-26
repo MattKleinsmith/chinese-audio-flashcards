@@ -26,6 +26,7 @@ const SHELL = [
   './js/importer.js',
   './js/scheduler.js',
   './js/queue.js',
+  './js/ear.js',
   './js/audio.js',
   './js/pinyin.js',
   './js/sandhi.js',

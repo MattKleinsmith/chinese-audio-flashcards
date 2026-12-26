@@ -310,8 +310,11 @@ export function render(root, app, [mode]) {
     actions.append(h('button', { class: 'btn primary block big', type: 'button', 'data-testid': 'reveal', 'aria-label': 'Show answer', onclick: showAnswer }, 'Show answer'));
   }
 
+  /** Days between reviews by sight, which the first hearing of a word starts from. */
+  const sight = () => (item.kind === 'listen' ? state.sightInterval(item.ref) : 0);
+
   function renderGrades() {
-    const labels = previewIntervals(card.state, Date.now());
+    const labels = previewIntervals(card.state, Date.now(), sight());
     actions.append(h('div', { class: 'grades', role: 'group', 'aria-label': 'Grade your answer' },
       GRADES.map((g) => h('button', {
         class: `btn grade grade-${g.id}`, type: 'button', 'data-testid': `grade-${g.id}`,
@@ -372,7 +375,7 @@ export function render(root, app, [mode]) {
       const now = Date.now();
       const wasNew = !card.state || card.state.status === 'new';
       const before = item.kind === 'sentence' ? null : state.unlockProgress();
-      const next = { ...card, state: gradeCard(card.state, g, now) };
+      const next = { ...card, state: gradeCard(card.state, g, now, undefined, sight()) };
       if (wasNew && !next.introducedAt) next.introducedAt = now;
       const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null };
       await state.saveCard(next);

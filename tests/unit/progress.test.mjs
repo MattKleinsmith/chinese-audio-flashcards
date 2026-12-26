@@ -52,7 +52,8 @@ test('real data: every carried-over word is studyable, and is heard before any n
   const { listen, words, sentencesUnlocked } = queueStats(input);
   const read = plan.vocab.filter((v) => v.known || cards.get(`word:${data.wordId(v.s, v.t)}`)?.state.status === 'review').length;
   assert.ok(read > 700);
-  assert.deepEqual([words.ear, words.sight, listen.passed, sentencesUnlocked], [0, read, 0, 0], 'known by sight, nothing by ear yet');
+  assert.deepEqual([words.ear, words.sight, listen.passed], [0, read, 0], 'known by sight, nothing by ear yet');
+  assert.ok(sentencesUnlocked > 0, 'words known well by sight are trusted in sentences');
   assert.partialDeepStrictEqual(listen, { due: 0, new: input.vocab.size + 8 - (input.vocab.size - read), waiting: 0 });
   // Every word known by sight comes before any other; after them, HSK 1.
   const q = buildQueue({ ...input, mode: 'listen', settings: { newWords: 8, sessionSize: 2000 } });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, unlockProgress, lookupWord,
+  buildQueue, queueStats, pickNewWords, ALWAYS_KNOWN, isKnownToken, isSentenceUnlocked, unlockProgress, lookupWord, firstHearing,
 } from '../../site/js/queue.js';
 import { newCardState, MINUTE, DAY } from '../../site/js/scheduler.js';
 
@@ -168,21 +168,12 @@ const LOCKED = [
 ];
 const pick = (over = {}) => pickNewWords({ sentences: LOCKED, vocabSet: new Set(['喜欢', '学习', '好']), hskLevels: LEVELS, count: 10, ...over });
 
-test('words to hear: must unlock a sentence, lowest level first, then most sentences', () => {
-  assert.deepEqual(pick({ count: 4 }), [{ s: '学生', unlocks: 1 }, { s: '飞机', unlocks: 2 }, { s: '图书馆', unlocks: 1 }, { s: '经济', unlocks: 1 }]);
-});
-
 test('new words to read: each HSK level is finished before the next, sentence or not', () => {
   const hskLevels = new Map([...LEVELS, ['她们', 1], ['喜欢', 1], ['雪', 1], ['冰箱', 3]]); // 喜欢 is in the vocab already
-  assert.deepEqual(pick({ byLevel: true, hskLevels }).map((x) => [hskLevels.get(x.s), x.s, x.unlocks]), [
+  assert.deepEqual(pick({ hskLevels }).map((x) => [hskLevels.get(x.s), x.s, x.unlocks]), [
     [1, '学生', 1], [1, '她们', 0], [1, '雪', 0], // no level 2 word before these, though 飞机 unlocks two sentences
     [2, '飞机', 2], [2, '图书馆', 1], [2, '火车', 0], [3, '冰箱', 0], [4, '经济', 1]]);
-  assert.deepEqual(pick({ byLevel: true, hskLevels, eligible: (s) => s === '冰箱' }).map((x) => x.s), ['冰箱']);
-});
-
-test('words to hear: only when nothing is one word away does it look further', () => {
-  assert.deepEqual(pick().at(-1), { s: '火车', unlocks: 0 });
-  assert.deepEqual(pick({ eligible: (s) => s === '经济' }).map((x) => x.s), ['经济']);
+  assert.deepEqual(pick({ hskLevels, eligible: (s) => s === '冰箱' }).map((x) => x.s), ['冰箱']);
 });
 
 test('order of new words: known by sight, then the syllabus level by level; reviews come first', () => {
@@ -202,20 +193,33 @@ test('order of new words: known by sight, then the syllabus level by level; revi
   assert.partialDeepStrictEqual(queueStats(input).listen, { due: 1, new: 1, waiting: 3 });
 });
 
-test('listening starts from zero however well the words are read', () => {
-  const vocab = vocabOf('学习', '朋友', '图书馆', '喜欢');
-  vocab.get('喜欢').known = true; // marked known in Hack Chinese: still tested by ear
-  const st = queueStats(base({ vocab, cards: new Map(read('学习', '朋友', '图书馆')) }));
-  assert.deepEqual(st.listen, { due: 0, new: 4, waiting: 0, passed: 0 });
-  assert.equal(st.sentencesUnlocked, 0);
+test('words known well by sight are trusted in sentences until missed; weak ones are not', () => {
+  const vocab = vocabOf('喜欢', '图书馆');
+  const by = (days, ...more) => new Map([...read('喜欢', '图书馆').map(([id, c]) => [id, { ...c, state: { ...c.state, interval: days } }]), ...more]);
+  const unlocked = (cards) => queueStats(base({ vocab, cards })).sentencesUnlocked;
+  assert.equal(unlocked(by(5)), 0);
+  assert.equal(unlocked(by(90)), 1);
+  assert.deepEqual(queueStats(base({ vocab, cards: by(90) })).listen.passed, 0, 'but they do not count as passed by ear');
+  const missed = [`listen:${wid('喜欢')}`, { cardId: `listen:${wid('喜欢')}`, kind: 'listen', ref: wid('喜欢'), state: { ...newCardState(NOW), status: 'learning', due: NOW } }];
+  assert.equal(unlocked(by(90, missed)), 0);
 });
 
-test('words known by sight: those that complete a readable sentence first, then HSK order', () => {
-  const ss = ['学习', '老师', '喜欢', '图书馆'];
-  const q = buildQueue(base({ vocab: vocabOf(...ss), cards: new Map(read(...ss)) }));
-  // Only s2 (我喜欢图书馆) is readable: its two words lead, ahead of the other HSK 1 words.
-  assert.deepEqual(q.map((c) => c.ref), ['喜欢', '图书馆', '学习', '老师'].map(wid));
-  assert.equal(q[1].unlocks, 1);
+test('words known by sight: the likely misses now, the rest on their date by sight', () => {
+  const days = { 学习: 90, 朋友: 90, 老师: 90, 喜欢: 5 };
+  const due = { 学习: NOW + 40 * DAY, 朋友: NOW + 40 * DAY, 老师: NOW + 60e3, 喜欢: NOW + 3 * DAY };
+  const cards = new Map(Object.keys(days).map((s) => { const [id, c] = read(s)[0]; return [id, { ...c, state: { ...c.state, interval: days[s], due: due[s] } }]; }));
+  const p = { 学习: 0.02, 朋友: 0.3, 老师: 0.03, 喜欢: 0.05 };
+  const input = base({ vocab: vocabOf(...Object.keys(days)), cards, ear: { risk: (ref) => p[Object.keys(p).find((s) => wid(s) === ref)], since: NOW - DAY } });
+  assert.deepEqual(buildQueue(input).map((c) => c.ref), ['朋友', '喜欢', '老师'].map(wid), 'likely miss, weak by sight, due by sight');
+  assert.equal(queueStats(input).listen.later, 1);
+});
+
+test('dates by sight that had passed already are spread out, not piled up', () => {
+  const card = { state: { due: NOW - 30 * DAY } };
+  const at = Array.from({ length: 200 }, (_, i) => (firstHearing(`w_${i.toString(16)}`, 100, card, NOW) - NOW) / DAY);
+  assert.ok(at.every((d) => d >= 0 && d <= 50));
+  for (const from of [0, 10, 20, 30, 40]) assert.ok(at.filter((d) => d >= from && d < from + 10).length > 20, `${from}+`);
+  assert.equal(firstHearing('w_1', 100, { state: { due: NOW + DAY } }, NOW), NOW + DAY);
 });
 
 test('sentences unlock only when their words have been passed by ear', () => {
@@ -257,8 +261,3 @@ test('new sentences: the ones that stand alone come first, whatever else is due 
   assert.deepEqual(order({ s2: 5, s3: 2 }), ['s3', 's2'], 'none is left out');
 });
 
-test('words to hear: among words that unlock a sentence, the one whose sentence stands alone comes first', () => {
-  const sentences = [{ ...sent('b', ['我', '喜欢', '图书馆']), ctx: 4 }, { ...sent('c', ['我', '喜欢', '飞机']), ctx: 1 }, { ...sent('a', ['我', '是', '学生']), ctx: 5 }];
-  assert.deepEqual(pick({ sentences, count: 3 }).map((p) => p.s), ['飞机', '图书馆', '学生']);
-  assert.deepEqual(pick({ sentences, count: 3, byLevel: true }).map((p) => p.s), ['学生', '飞机', '图书馆'], 'a level is still finished first');
-});

@@ -63,8 +63,8 @@ syllable is struck through and the spoken one follows it. Words use the standard
 ### New words
 
 - **Reviews come first.** A word in its learning steps comes back when its minutes are up.
-- **Words you know by sight come next, with no daily limit**, starting with those that complete a sentence made of your
-  words, then by HSK level.
+- **Words you know by sight come next, with no daily limit: the ones you are likely to mishear.** See
+  *Known by sight, tested by ear* below.
 - **Then the HSK syllabus, level by level.** Every word of a level that has a recording is introduced
   before the next level starts; within a level, words that unlock the most sentences go first. A new
   word joins your vocab when you first grade it.
@@ -74,6 +74,23 @@ syllable is struck through and the spoken one follows it. Words use the standard
   *Study extra new cards* at the end goes past the daily limits.
 - **HSK levels** follow the current HSK 3.0 syllabus (November 2025; first exams 13 December 2026).
   They live in `site/data/hsk.json`, built by `pipeline/build_hsk.py`.
+
+### Known by sight, tested by ear
+
+Most words known well by sight are understood by ear too; about one in ten is misheard. Drilling them
+all as if they were new wastes time, so (`site/js/ear.js`):
+
+- **The first hearing starts from the interval by sight.** Easy takes it over (5 months stays 5 months),
+  Good takes half, Hard a tenth. Again sends the word through the learning steps like a new one.
+- **Likely misses are heard now, the rest on their old date.** A small logistic regression gives every
+  word its chance of being misheard, from its sounds, its length, how many common words sound nearly the
+  same and how well it is known by sight. It is refitted on the phone from the review log, so it moves
+  towards the sounds you miss. Words at 10% or more, and words known for less than three weeks by sight,
+  come now, the likeliest first. Dates by sight that had already passed are spread out.
+- **Well-known words count as known in sentences** until you miss them by ear. They do not count as
+  passed by ear.
+
+≡ → *Activity* → *Your ear* lists the sounds you miss most.
 
 ### Progress carried over from Hack Chinese
 

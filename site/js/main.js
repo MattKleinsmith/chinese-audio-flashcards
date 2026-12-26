@@ -123,6 +123,7 @@ async function boot() {
   await setMeta(db, 'lastOpen', Date.now());
 
   const carried = await importProgress(app, DATA_DIR);
+  await state.startEar();
   if (carried) setTimeout(() => toast(`${carried} words carried over from Hack Chinese`), 300);
 
   window.addEventListener('hashchange', route);

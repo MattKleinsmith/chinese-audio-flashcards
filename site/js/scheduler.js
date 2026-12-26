@@ -66,19 +66,31 @@ function fuzzDays(days, rng) {
 }
 
 /**
+ * First hearing of a word already known by sight: it is not new, so it starts from its interval by
+ * sight. Easy takes that over, Good half of it, Hard a tenth. Missing it (Again) means the ear does
+ * need work: that goes through the learning steps like any new word.
+ */
+const FROM_SIGHT = { hard: 0.1, good: 0.5, easy: 1 };
+
+/**
  * Apply a grade to a card state and return the NEW state (input is not mutated).
  * @param {object} state  card state (or null/undefined for a brand-new card)
  * @param {string|number} grade  again|hard|good|easy or 1..4
  * @param {number} nowMs  epoch ms of the review
  * @param {Function|number} [rng]  random source or numeric seed (fuzz)
+ * @param {number} [sight]  days between reviews by sight, for a word to hear that is known by sight
  */
-export function gradeCard(state, grade, nowMs = Date.now(), rng) {
+export function gradeCard(state, grade, nowMs = Date.now(), rng, sight = 0) {
   const g = normaliseGrade(grade);
   const r = toRng(rng);
   const s = { ...newCardState(nowMs), ...(state || {}) };
   const next = { ...s, reps: s.reps + 1, lastReview: nowMs };
 
-  if (s.status === 'new' || s.status === 'learning') {
+  if (s.status === 'new' && sight > 0 && g !== 'again') {
+    next.status = 'review';
+    next.interval = capDays(Math.max({ hard: 1, good: 2, easy: 4 }[g], fuzzDays(sight * FROM_SIGHT[g], r)));
+    if (g === 'easy') next.ease = 2.65;
+  } else if (s.status === 'new' || s.status === 'learning') {
     const relearning = s.lapseIvl != null;
     const graduate = (days) => {
       next.status = 'review';
@@ -143,9 +155,9 @@ export function formatInterval(days) {
 }
 
 /** Interval labels for each grade button (computed without fuzz). */
-export function previewIntervals(state, nowMs = Date.now()) {
+export function previewIntervals(state, nowMs = Date.now(), sight = 0) {
   const out = {};
-  for (const g of GRADES) out[g] = formatInterval(gradeCard(state, g, nowMs, () => 0.5).interval);
+  for (const g of GRADES) out[g] = formatInterval(gradeCard(state, g, nowMs, () => 0.5, sight).interval);
   return out;
 }
 

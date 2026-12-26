@@ -477,7 +477,7 @@ async function main() {
     const progress = { exportedAt: new Date().toISOString(), words: [
       { s: '学习', t: '學習', interval: 10, due: Date.now() - 2 * day },
       { s: '上市公司', interval: 5, due: Date.now() - day }, // no recording
-      { s: '朋友', interval: 50, due: Date.now() + 20 * day },
+      { s: '朋友', interval: 12, due: Date.now() + 5 * day },
       { s: '喜欢', known: 1 },
     ] };
     await ctx3.route('**/data/user/progress.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(progress) }));
@@ -490,7 +490,8 @@ async function main() {
     await p3.click('[data-testid=start-listen]');
     await p3.waitForSelector('[data-testid=reveal]');
     const fresh = hsk ? 8 : 0;
-    assert.equal(await p3.evaluate(() => window.__clf.app.session.total), 3 + fresh, '3 words to hear (上市公司 has no recording), then the daily limit of 8 unknown words');
+    assert.equal(await p3.evaluate(() => window.__clf.app.session.total), 2 + fresh, '2 words to hear (上市公司 has no recording, 喜欢 is well known and waits for its date), then the daily limit of 8 unknown words');
+    assert.equal(await p3.evaluate(() => window.__clf.app.state.stats().listen.later), 1);
     const answer = async (g) => {
       const n = await p3.textContent('[data-testid=session-count]');
       await p3.click('[data-testid=reveal]');
@@ -500,11 +501,11 @@ async function main() {
       return s;
     };
     const first = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       assert.equal(await p3.locator('[data-testid=new-word]').count(), 0);
       first.push(await answer('easy'));
     }
-    assert.deepEqual(first.sort(), ['喜欢', '学习', '朋友'].sort());
+    assert.deepEqual(first.sort(), ['学习', '朋友'].sort());
     ok('the words known by sight come first');
     if (fresh) {
       await p3.waitForSelector('[data-testid=new-word]');
@@ -521,7 +522,7 @@ async function main() {
     }
     await p3.goto(url + '#/');
     await p3.waitForSelector('[data-testid=tile-listen]');
-    const after = [String(3 + (fresh ? 1 : 0)), 1];
+    const after = [String(2 + (fresh ? 1 : 0)), 2];
     assert.deepEqual(await totals(), after, 'they moved from sight to ear');
     await p3.reload();
     await p3.waitForSelector('[data-testid=tile-listen]');

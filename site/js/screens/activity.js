@@ -4,15 +4,17 @@
 //
 // Sections:
 //   1. Activity      — today per mode, reviews per day for the last 14 days, the last 40 reviews
-//   2. Storage       — where the app runs (home-screen app or browser tab), IndexedDB mode,
+//   2. Your ear       — words tested by ear, the sounds missed most, words waiting for their date
+//   3. Storage       — where the app runs (home-screen app or browser tab), IndexedDB mode,
 //                      persisted-storage grant, bytes used / quota, cached audio clips
-//   3. What's inside — vocab by source, cards by status, review log size, first/last review,
+//   4. What's inside — vocab by source, cards by status, review log size, first/last review,
 //                      progress import record, app build, data bundle date
 
 import { h, clear, plural } from '../util.js';
 import { getMeta } from '../db.js';
 import { CLIP_CACHE } from '../audio.js';
 import { MODES } from './home.js';
+import { hardSounds } from '../ear.js';
 
 const CARD_PREFIX = { listen: 'listen:', sentences: 'sentence:' };
 
@@ -47,6 +49,24 @@ function row(label, value, testid) {
   return h('div', { class: 'kv', 'data-testid': testid }, h('span', { class: 'muted' }, label), h('strong', {}, value));
 }
 
+/** What the review log says about this listener's ear (words known by sight only). */
+function earSection(state) {
+  state.refitEar();
+  const { model, samples } = state.ear;
+  const { listen } = state.stats();
+  const missed = samples.filter((s) => s.y > 0).length;
+  const sounds = hardSounds(model, samples);
+  const name = (s) => (s.startsWith('-') ? `…${s.slice(1)}` : s.endsWith('-') ? `${s.slice(0, -1)}…` : s);
+  return h('section', { class: 'card', 'data-testid': 'ear' }, h('h2', {}, 'Your ear'),
+    row('Known words tested', `${samples.length} · ${missed} missed`, 'ear-tested'),
+    row('Waiting for their date', plural(listen.later, 'word'), 'ear-later'),
+    h('h3', {}, 'Sounds you miss most'),
+    sounds.length
+      ? h('ul', { class: 'log', 'data-testid': 'ear-sounds' }, sounds.map((s) => h('li', {}, h('strong', {}, name(s.sound)), h('span', { class: 'muted small' }, ` · missed ${s.missed} of ${plural(s.tried, 'word')}`))))
+      : h('p', { class: 'muted small' }, 'Nothing stands out yet. Press Again whenever you mishear a word; that is what this learns from.'),
+    h('p', { class: 'muted small' }, 'Words you know by sight and are likely to mishear come first. The others wait for the date they had by sight.'));
+}
+
 export function render(root, app) {
   const { state, data, db } = app;
   const screen = h('div', { class: 'screen activity', 'data-testid': 'activity' }, h('h1', {}, 'Activity'));
@@ -54,7 +74,7 @@ export function render(root, app) {
   const storage = h('section', { class: 'card' }, h('h2', {}, 'Storage'), h('p', { class: 'muted small' }, 'Loading…'));
   const inside = h('section', { class: 'card' }, h('h2', {}, 'What is stored here'));
   const activity = h('section', { class: 'card' }, h('h2', {}, 'Reviews'));
-  screen.append(activity, storage, inside);
+  screen.append(activity, earSection(state), storage, inside);
 
   // ---- 2. Storage --------------------------------------------------------------------------
   (async () => {
