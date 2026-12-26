@@ -167,6 +167,13 @@ two characters, which would break `chars.length === cp.length === text.length`; 
 The second batch (December 2026) went through every word of the HSK 3.0 list that had no clip:
 AISHELL-3 first (up to 30 sentences tried per word, at most 4 speakers kept), then Kokoro. Its
 entries come from CC-CEDICT, passed as `entries.json`.
+The published MP3s were run through SenseVoice once more and the ones it misheard were dropped.
+Recognisers do not notice a wrong tone or a wrong reading (they guess the word from context), so also
+compare Kokoro's `lexicon-zh.txt` (longest match) with the pinyin in the app: it had 时差 as shí chà,
+颈椎 as jǐng chuí, 聊天儿 with a separate ér. Those words were read again with corrected lexicon lines
+(clip keys ending in `q`). CEDICT's first entry can also be an obscure one (厂 hǎn, 佛 fú, 熨 yù):
+check the pinyin of new words against pypinyin.
+32 HSK words still have no clip (5: 1, 6: 2, 7–9: 29).
 
 ## Full local build (not committed)
 
