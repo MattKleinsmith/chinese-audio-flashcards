@@ -123,12 +123,15 @@ export function isSentenceUnlocked(sentence, vocabSet, threshold = 0, anchors = 
   return hasVocab && unknown <= threshold;
 }
 
+/** How much context a sentence needs to make sense: 1 stands alone … 5 hardly makes sense alone. */
+const context = (s) => s.ctx || 3;
+
 /**
  * Choose up to `count` words to introduce, one at a time. Two orders:
  *   byLevel   (words not known at all) finish each HSK level before the next. Every word of the level
  *             counts, in a sentence or not; within it, those that unlock a sentence come first.
  *   otherwise (words known by sight) only words that unlock a sentence, or bring one closest; among
- *             equals, the lowest HSK level first.
+ *             equals, the one with the sentence that best stands alone, then the lowest HSK level.
  * Ties go to the word that unlocks the most sentences. Each pick counts as known for the next one,
  * so a batch can build towards a sentence together.
  */
@@ -136,7 +139,7 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, byLevel = false, 
   const locked = [];
   for (const s of sentences) {
     const unknown = new Set(sentenceTokens(s).filter((tok) => !isKnownToken(tok, vocabSet)));
-    if (unknown.size > threshold) locked.push(unknown);
+    if (unknown.size > threshold) locked.push({ unknown, ctx: context(s) });
   }
   const ok = new Map();
   const usable = (tok) => {
@@ -153,19 +156,19 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, byLevel = false, 
       while (!pool?.size && levels.length) pool = new Set(remaining(levels.shift()));
       if (!pool?.size) break;
     }
-    const best = new Map(); // word → { away, n }: n sentences that are `away` words from unlocking
-    for (const s of pool || []) best.set(s, { away: Infinity, n: 0 });
-    for (const unknown of locked) {
+    const best = new Map(); // word → { away, n, ctx }: n sentences that are `away` words from unlocking, the clearest rated ctx
+    for (const s of pool || []) best.set(s, { away: Infinity, n: 0, ctx: 9 });
+    for (const { unknown, ctx } of locked) {
       const away = unknown.size - threshold;
       if (away < 1) continue;
       for (const tok of unknown) {
         if (pool ? !pool.has(tok) : !usable(tok)) continue;
         const b = best.get(tok);
-        if (!b || away < b.away) best.set(tok, { away, n: 1 });
-        else if (away === b.away) b.n++;
+        if (!b || away < b.away) best.set(tok, { away, n: 1, ctx });
+        else if (away === b.away) { b.n++; b.ctx = Math.min(b.ctx, ctx); }
       }
     }
-    const rank = ([s, b]) => [b.away, hskLevels.get(s), -b.n];
+    const rank = ([s, b]) => (byLevel ? [b.away, b.ctx, -b.n] : [b.away, b.ctx, hskLevels.get(s), -b.n]);
     let top = null;
     for (const e of best) {
       if (!top) { top = e; continue; }
@@ -177,7 +180,7 @@ export function pickNewWords({ sentences, vocabSet, hskLevels, byLevel = false, 
     const [s, { away, n }] = top;
     picks.push({ s, unlocks: away === 1 ? n : 0 });
     pool?.delete(s);
-    for (const unknown of locked) unknown.delete(s);
+    for (const { unknown } of locked) unknown.delete(s);
   }
   return picks;
 }
@@ -284,7 +287,8 @@ function analyse(input) {
   const byLevel = (a, b) => ((a.word.hsk || 99) - (b.word.hsk || 99)) || (a.addedAt - b.addedAt) || (a.order - b.order);
   L.fresh.sort(byLevel);
 
-  // 3b. New sentence cards: cover the words heard least recently first.
+  // 3b. New sentence cards: those that make sense on their own first; among equals, cover the words
+  //     heard least recently.
   const lastReviewOf = (tok) => {
     const w = lookupWord(words, tok);
     const card = w && cards.get(`listen:${w.id}`);
@@ -299,7 +303,7 @@ function analyse(input) {
     }
     c.score = score;
   }
-  S.fresh.sort((a, b) => (b.score - a.score) || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+  S.fresh.sort((a, b) => (context(a.sentence) - context(b.sentence)) || (b.score - a.score) || (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
 
   const size = Math.max(1, settings.sessionSize | 0);
   const capL = input.extra ? size : Math.max(0, settings.newListening - newToday.listen);

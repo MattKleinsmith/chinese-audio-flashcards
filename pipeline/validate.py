@@ -127,8 +127,10 @@ def check_word(w: dict, rep: Report, data_dir: Path) -> None:
 
 def check_sentence(e: dict, rep: Report, data_dir: Path) -> None:
     sid = e.get("id", "?")
-    if set(e) - {"en"} != SENT_KEYS:
-        rep.err(f"sentence {sid}: keys {sorted(e)} != {sorted(SENT_KEYS)} (+ optional en)")
+    if set(e) - {"en", "ctx"} != SENT_KEYS:
+        rep.err(f"sentence {sid}: keys {sorted(e)} != {sorted(SENT_KEYS)} (+ optional en, ctx)")
+    if e.get("ctx", 1) not in (1, 2, 3, 4, 5):
+        rep.err(f"sentence {sid}: ctx {e['ctx']!r} is not 1-5")
     if "en" in e and not isinstance(e["en"], str):
         rep.err(f"sentence {sid}: en must be a string")
         return

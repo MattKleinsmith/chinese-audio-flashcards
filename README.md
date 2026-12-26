@@ -49,6 +49,11 @@ Words known *by sight* (carried over from Hack Chinese, or passed when the app s
 mode) are kept: they come first as new words, and the home page shows them as the lighter part of each
 bar. There is a bar for each HSK level, and one for *Extra*, your words outside the syllabus.
 
+New sentences start with those that make sense on their own. Many come from news and novels and were
+cut out of a longer text, so each was read and rated from 1 (stands alone) to 5 (hardly makes sense
+alone; also garbled or crude ones). The most context-dependent come last; none is left out. The
+rating is `ctx` in `site/data/sentences.json`.
+
 ### Tones that change in speech
 
 Where speech replaces the written tone (不用 bù → bú, 一起 yī → yì, 可以 kě → ké), the written

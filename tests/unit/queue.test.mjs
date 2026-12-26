@@ -235,3 +235,19 @@ test('progress by level: passed by ear, by sight only, out of the syllabus; extr
     { level: 0, ear: 0, sight: 1, total: 1 }, // 朋友 is outside this syllabus
     { level: 1, ear: 1, sight: 0, total: 2 }, { level: 2, ear: 0, sight: 1, total: 1 }] });
 });
+
+// ---- Sentences that make sense on their own come first -------------------------------------------
+
+test('new sentences: the ones that stand alone come first, whatever else is due for practice', () => {
+  const vocab = vocabOf('喜欢', '图书馆', '朋友');
+  const input = base({ mode: 'sentences', vocab, cards: new Map(heard('喜欢', '图书馆', '朋友')) });
+  const order = (ctx) => buildQueue({ ...input, sentences: input.sentences.map((s) => ({ ...s, ctx: ctx[s.id] })) }).map((c) => c.ref);
+  assert.deepEqual(order({ s2: 1, s3: 4 }), ['s2', 's3']);
+  assert.deepEqual(order({ s2: 5, s3: 2 }), ['s3', 's2'], 'none is left out');
+});
+
+test('words to hear: among words that unlock a sentence, the one whose sentence stands alone comes first', () => {
+  const sentences = [{ ...sent('b', ['我', '喜欢', '图书馆']), ctx: 4 }, { ...sent('c', ['我', '喜欢', '飞机']), ctx: 1 }, { ...sent('a', ['我', '是', '学生']), ctx: 5 }];
+  assert.deepEqual(pick({ sentences, count: 3 }).map((p) => p.s), ['飞机', '图书馆', '学生']);
+  assert.deepEqual(pick({ sentences, count: 3, byLevel: true }).map((p) => p.s), ['学生', '飞机', '图书馆'], 'a level is still finished first');
+});
