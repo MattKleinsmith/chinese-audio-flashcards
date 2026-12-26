@@ -28,7 +28,7 @@ const SENTS = [
 const vocabOf = (...ss) => new Map(ss.map((s, i) => [s, { s, addedAt: i, source: 'import' }]));
 const base = (over = {}) => ({
   mode: 'listen', words: WORDS, sentences: SENTS, cards: new Map(), nowMs: NOW,
-  settings: { newWords: 15, newListening: 20, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4 },
+  settings: { newWords: 15, newSentences: 10, threshold: 0, sessionSize: 20, dayStart: 4 },
   ...over,
 });
 const reviewCard = (cardId, kind, ref, due, extra = {}) => [cardId, {
@@ -113,19 +113,30 @@ test('due words are sorted by due date and hold back new words until they are do
   assert.partialDeepStrictEqual(queueStats(base({ vocab, cards })).listen, { due: 0, new: 1, waiting: 0 });
 });
 
-test('daily caps: all new words, and among them the ones not known by sight; extra ignores both', () => {
+test('words known by sight have no daily limit; unknown words do, and extra ignores it', () => {
   const vocab = vocabOf('学习', '朋友', '老师', '我', '喜欢');
   const sight = read('学习', '朋友', '老师');
-  const n = (over, cards = sight) => buildQueue(base({ vocab, cards: new Map(cards), ...over })).length;
-  const settings = { ...base().settings, newListening: 4, newWords: 1 };
-  assert.equal(n({ settings }), 4, 'three known by sight and one not');
-  assert.equal(n({ settings: { ...settings, newListening: 2 } }), 2);
+  const refs = (over, cards = sight) => buildQueue(base({ vocab, cards: new Map(cards), ...over })).map((c) => c.ref);
+  const settings = { ...base().settings, newWords: 1 };
+  assert.equal(refs({ settings }).length, 4, 'three known by sight and one not');
+  assert.equal(refs({ settings: { ...settings, newWords: 0 } }).length, 3);
   const introduced = (s) => [`listen:${wid(s)}`, { cardId: `listen:${wid(s)}`, kind: 'listen', ref: wid(s), introducedAt: NOW - MINUTE,
     state: { ...newCardState(NOW), status: 'learning', due: NOW + 3 * DAY } }];
-  assert.equal(n({ settings }, [...sight, introduced('我')]), 3, 'the one unknown word of today is used up');
-  assert.equal(n({ settings }, [...sight, introduced('学习')]), 3, 'a word known by sight only counts towards the total');
-  assert.equal(n({ settings, extra: true }, [...sight, introduced('我')]), 4);
-  assert.equal(n({ settings, newToday: { listen: 4 } }), 0);
+  assert.equal(refs({ settings }, [...sight, introduced('我')]).length, 3, 'the one unknown word of today is used up');
+  assert.equal(refs({ settings }, [...sight, introduced('学习')]).length, 3, 'a word known by sight does not use it up');
+  assert.equal(refs({ settings, extra: true }, [...sight, introduced('我')]).length, 4);
+  // Refilling a session: what is queued already is not offered again, and counts towards the limit.
+  const queued = refs({ settings }).map((r) => `listen:${r}`);
+  assert.deepEqual(refs({ settings, exclude: new Set(queued.slice(1)) }), [queued[0].slice(7)]);
+});
+
+test('words known by sight do not wait for a learning step; unknown words do', () => {
+  const vocab = vocabOf('学习', '朋友', '老师');
+  const step = (due) => [`listen:${wid('朋友')}`, { cardId: `listen:${wid('朋友')}`, kind: 'listen', ref: wid('朋友'),
+    state: { ...newCardState(NOW), status: 'learning', step: 1, due } }];
+  const refs = (due) => buildQueue(base({ vocab, cards: new Map([...read('学习', '朋友'), step(due)]) })).map((c) => c.ref);
+  assert.deepEqual(refs(NOW + 9 * MINUTE), [wid('学习'), wid('朋友')], 'not ready yet: after the words known by sight');
+  assert.deepEqual(refs(NOW - 1), [wid('朋友'), wid('学习')], 'ready: first');
 });
 
 test('session size caps the queue; exclude drops cards', () => {
@@ -174,7 +185,7 @@ test('words to hear: only when nothing is one word away does it look further', (
   assert.deepEqual(pick({ eligible: (s) => s === '经济' }).map((x) => x.s), ['经济']);
 });
 
-test('order of new words: known by sight, then the syllabus level by level; both wait for due words', () => {
+test('order of new words: known by sight, then the syllabus level by level; reviews come first', () => {
   const clip = (s) => [{ id: `c_${wid(s)}`, file: 'x.mp3' }];
   const lookup = (s) => (LEVELS.has(s) ? { id: wid(s), s, t: s, p: 'x1', d: [], clips: s === '火车' ? [] : clip(s) } : undefined);
   const vocab = vocabOf('喜欢', '学习', '好');
@@ -187,8 +198,8 @@ test('order of new words: known by sight, then the syllabus level by level; both
   assert.equal(all.at(-1), wid('经济'));
   assert.ok(!all.includes(wid('火车')), 'a word without a recording cannot be tested by ear');
   cards.set(...reviewCard(`listen:${wid('学习')}`, 'listen', wid('学习'), NOW - DAY));
-  assert.deepEqual(buildQueue(input).map((c) => c.ref), [wid('学习')]);
-  assert.partialDeepStrictEqual(queueStats(input).listen, { due: 1, new: 0, waiting: 4 });
+  assert.deepEqual(buildQueue(input).map((c) => c.ref), [wid('学习'), wid('喜欢')], 'no unknown word while one is due');
+  assert.partialDeepStrictEqual(queueStats(input).listen, { due: 1, new: 1, waiting: 3 });
 });
 
 test('listening starts from zero however well the words are read', () => {

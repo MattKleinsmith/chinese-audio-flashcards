@@ -1,7 +1,7 @@
 // screens/study.js — the card UI (PLAN §5.4).
 // Hearing a word (kind 'listen') or a sentence:
 // Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle; for a
-// single word just restart and "replay at 0.25×"),
+// single word just "replay at 0.25×"),
 // a 0.25× slow-down toggle, a Hint button and Show answer.
 // Back: word card (hanzi, tone-coloured pinyin, definitions, HSK badge) or sentence card
 // (tappable tokens with per-character pinyin in a two-row CSS grid, definition popover,
@@ -27,6 +27,7 @@ const GRADES = [
   { id: 'easy', label: 'Easy', key: '4' },
 ];
 
+const REFILL_AT = 5; // cards left in the queue when more are added
 const randInt = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 export function render(root, app, [mode]) {
@@ -38,8 +39,8 @@ export function render(root, app, [mode]) {
   dismissToast(0); // the card needs the whole screen
 
   const session = {
-    mode, queue: state.buildQueue(mode), pos: 0, done: 0, again: 0, extra: false,
-    earlier: { done: 0, again: 0 }, // batches finished before this one ("Study more")
+    mode, queue: state.buildQueue(mode), pos: 0, done: 0, again: 0,
+    skipped: new Set(), // not offered again by refill()
   };
   // Time spent: runs while a card is up and the app is on screen, over all batches.
   const clock = {
@@ -60,7 +61,7 @@ export function render(root, app, [mode]) {
     if (!guarded || !location.hash.startsWith('#/study/')) return;
     if (busy) { setTimeout(onPopState, 50); return; } // a grade is still being saved
     guarded = false;
-    if (item && session.done + session.earlier.done) showSummary();
+    if (item && session.done) showSummary();
     else window.history.back();
   };
   window.addEventListener('popstate', onPopState);
@@ -154,7 +155,8 @@ export function render(root, app, [mode]) {
   const fmtStep = (sec) => (sec >= 1 ? `−${sec}s` : `−${String(sec).replace(/^0/, '')}s`);
   const transport = h('div', { class: 'transport', role: 'group', 'aria-label': 'Playback controls', 'data-testid': 'transport',
     onclick: (e) => e.stopPropagation() },
-    h('button', { class: 'tbtn', type: 'button', 'data-testid': 'restart', 'aria-label': 'Restart from the beginning', title: 'Restart',
+    // A word is over by the time you want it again, so its play button already replays it.
+    isWords ? null : h('button', { class: 'tbtn restart', type: 'button', 'data-testid': 'restart', 'aria-label': 'Restart from the beginning', title: 'Restart',
       onclick: () => playCurrent() }, '↺'),
     ...(isWords ? [] : REWIND_STEPS).map((sec) => h('button', {
       class: 'tbtn', type: 'button', 'data-testid': `rewind-${sec}`, 'aria-label': `Go back ${sec} second${sec === 1 ? '' : 's'}`,
@@ -225,7 +227,7 @@ export function render(root, app, [mode]) {
 
   // ---- Flow -----------------------------------------------------------------------------------
   function updateCounter() {
-    counter.textContent = `${session.done}/${session.queue.length}`;
+    counter.textContent = String(session.done);
     app.session = { mode, done: session.done, total: session.queue.length, pos: session.pos, revealed, cardId: item?.cardId || null };
   }
 
@@ -250,8 +252,16 @@ export function render(root, app, [mode]) {
     }
   }
 
+  /** Keep the session going, a few cards ahead, until nothing is left within today's limits. */
+  function refill() {
+    const ahead = session.queue.slice(session.pos).map((it) => it.cardId);
+    if (ahead.length > REFILL_AT) return;
+    session.queue.push(...state.buildQueue(mode, { exclude: new Set([...ahead, ...session.skipped]) }));
+  }
+
   async function showCard() {
     closeMenu();
+    refill();
     if (session.pos >= session.queue.length) { showSummary(); return; }
     item = session.queue[session.pos];
     content = item.kind === 'sentence' ? data.sentencesById.get(item.ref) : data.wordById(item.ref);
@@ -368,7 +378,7 @@ export function render(root, app, [mode]) {
       const before = item.kind === 'sentence' ? null : state.unlockProgress();
       const next = { ...card, state: gradeCard(card.state, g, now) };
       if (wasNew && !next.introducedAt) next.introducedAt = now;
-      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, earlier: session.earlier, reviewId: null, insertedAt: null, addedWord: null };
+      const entry = { kind: 'grade', item, pos: session.pos, cardBefore: structuredClone(card), done: session.done, again: session.again, reviewId: null, insertedAt: null, addedWord: null };
       await state.saveCard(next);
       // A new word joins the vocab as soon as it has been studied, which unlocks its sentences.
       if (item.add && !state.vocab.has(item.add.s)) {
@@ -401,7 +411,8 @@ export function render(root, app, [mode]) {
   }
 
   async function skip() {
-    if (item) history.push({ kind: 'skip', item, pos: session.pos, cardBefore: null, done: session.done, again: session.again, earlier: session.earlier, reviewId: null, insertedAt: null });
+    if (item) session.skipped.add(item.cardId);
+    if (item) history.push({ kind: 'skip', item, pos: session.pos, cardBefore: null, done: session.done, again: session.again, reviewId: null, insertedAt: null });
     session.pos++;
     await showCard();
   }
@@ -422,8 +433,10 @@ export function render(root, app, [mode]) {
       if (entry.cardBefore) await state.saveCard(entry.cardBefore);
       if (entry.addedWord) await state.removeVocab([entry.addedWord]);
       if (entry.reviewId !== null && entry.reviewId !== undefined) await state.deleteReview(entry.reviewId);
-      session.done = entry.done; session.again = entry.again; session.earlier = entry.earlier; session.pos = entry.pos;
+      session.done = entry.done; session.again = entry.again; session.pos = entry.pos;
+      session.skipped.delete(entry.item.cardId);
       if (session.queue[session.pos]?.cardId !== entry.item.cardId) session.queue.splice(session.pos, 0, entry.item);
+      removeLater(entry.item.cardId); // refill() may have queued its next step
     } finally { busy = false; }
     await showCard();
     reveal();
@@ -626,7 +639,7 @@ export function render(root, app, [mode]) {
     popover.style.top = `${r.bottom - area.top + cardArea.scrollTop + 8}px`;
   }
 
-  /** Next batch: whatever is still due or within today's limits, else (extra) new cards beyond them. */
+  /** After the end: cards that were skipped or have come due since, else (extra) new cards beyond today's limits. */
   function nextBatch() {
     const q = state.buildQueue(mode);
     return q.length ? { q, extra: false } : { q: state.buildQueue(mode, { extra: true }), extra: true };
@@ -643,8 +656,8 @@ export function render(root, app, [mode]) {
     clear(cardArea); clear(actions);
     cardArea.classList.remove('revealed');
     updateCounter();
-    const graded = session.earlier.done + session.done;
-    const again = session.earlier.again + session.again;
+    const graded = session.done;
+    const again = session.again;
     const accuracy = graded ? Math.round(((graded - again) / graded) * 100) : 0;
     if (!graded) {
       cardArea.append(h('div', { class: 'summary', 'data-testid': 'summary' },
@@ -674,8 +687,8 @@ export function render(root, app, [mode]) {
           const { q } = nextBatch();
           if (!q.length) { app.toast(mode === 'sentences' ? 'No more sentences yet — pass more words first' : 'No more words to study — import more'); return; }
           app.toast(`${plural(q.length, 'more card')}`);
-          session.earlier = { done: session.earlier.done + session.done, again: session.earlier.again + session.again };
-          session.queue = q; session.pos = 0; session.done = 0; session.again = 0;
+          session.skipped.clear();
+          session.queue.push(...q);
           showCard();
         },
       }, moreLabel),

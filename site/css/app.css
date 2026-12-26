@@ -354,9 +354,9 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
   cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .tbtn:active { background: var(--accent-soft); border-color: var(--accent); }
-.tbtn:first-child { flex: 0 0 48px; font-size: 1.35rem; }
+.tbtn.restart { flex: 0 0 48px; font-size: 1.35rem; }
 .transport.small .tbtn { height: 40px; font-size: 0.85rem; }
-.transport.small .tbtn:first-child { flex-basis: 40px; font-size: 1.15rem; }
+.transport.small .restart { flex-basis: 40px; font-size: 1.15rem; }
 
 /* Quiet text button under the row. The negative margins keep a full-size tap target without
    taking that much height from the card. */

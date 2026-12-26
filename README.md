@@ -19,7 +19,7 @@ you can do a few reps while waiting in line.
    and importing the same file again changes nothing.
    No export? Use **Quick start with HSK levels**.
 2. **Study**: tap one of the three modes (below). Audio plays automatically. The big
-   button pauses and resumes. For a word, ↺ replays it and 0.25× replays it slowly once. For a
+   button pauses and resumes. For a word, the same button replays it and 0.25× replays it slowly once. For a
    sentence, the row restarts the clip (↺), jumps back 2 s (tap
    repeatedly to go further), and has a 0.25× toggle that slows the clip right down with the
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. When you stop (← or swipe back), a summary shows
@@ -62,14 +62,16 @@ syllable is struck through and the spoken one follows it. Words use the standard
 
 ### New words
 
-- **Reviews come first.** No new word is played while any word is due.
-- **Words you know by sight come next**, starting with those that complete a sentence made of your
+- **Reviews come first.** A word in its learning steps comes back when its minutes are up.
+- **Words you know by sight come next, with no daily limit**, starting with those that complete a sentence made of your
   words, then by HSK level.
 - **Then the HSK syllabus, level by level.** Every word of a level that has a recording is introduced
   before the next level starts; within a level, words that unlock the most sentences go first. A new
   word joins your vocab when you first grade it.
-- **Daily limits** (Settings): *New words per day* (default 20), of which at most 8 *not known by
-  sight*.
+  Unknown words wait until no word is due, and have a daily limit: *New words per day* in Settings
+  (default 8).
+- **A session goes on by itself** until nothing is left for today, so you stop when you like (←).
+  *Study extra new cards* at the end goes past the daily limits.
 - **HSK levels** follow the current HSK 3.0 syllabus (November 2025; first exams 13 December 2026).
   They live in `site/data/hsk.json`, built by `pipeline/build_hsk.py`.
 

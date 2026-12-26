@@ -147,17 +147,18 @@ async function main() {
     assert.equal(await audio.getAttribute('controls'), null, '<audio> has no controls attribute');
     ok('no duration/seek UI; single <audio> without controls');
     assert.match(await page.getAttribute('[data-testid=replay]', 'aria-label'), /^(Play|Pause|Resume) audio$/);
-    // A word has two controls: restart, and one slow replay (natural speed again afterwards).
-    assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['restart', 'speed-slow']);
+    // A word has one control besides play: a slow replay (natural speed again afterwards).
+    assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['speed-slow']);
     const rate = () => page.evaluate(() => document.querySelector('audio').playbackRate);
     const plays = await page.evaluate(() => { const a = document.querySelector('audio'); window.__plays = 0; const play = a.play; a.play = function () { window.__plays++; return play.call(this); }; return window.__plays; });
     await page.click('[data-testid=speed-slow]');
     assert.deepEqual([await rate(), await page.evaluate(() => window.__plays)], [0.25, plays + 1], '0.25× replays the word slowly');
     await page.click('[data-testid=speed-slow]');
     assert.deepEqual([await rate(), await page.evaluate(() => window.__plays)], [0.25, plays + 2], 'and again: a button, not a toggle');
-    await page.click('[data-testid=restart]');
-    assert.equal(await rate(), 1, 'restart plays at natural speed');
-    ok('word controls: ↺ and a 0.25× replay button');
+    await page.waitForFunction(() => document.querySelector('audio').ended && document.querySelector('[data-testid=replay]').getAttribute('aria-label') === 'Play audio');
+    await page.click('[data-testid=replay]');
+    assert.deepEqual([await rate(), await page.evaluate(() => window.__plays)], [1, plays + 3], 'once it is over, the play button replays it at natural speed');
+    ok('word controls: play and a 0.25× replay button');
     // Pause / resume via the big button (headless Chromium has no audio output, but state flows).
     await page.evaluate(() => document.querySelector('audio').dispatchEvent(new Event('playing')));
     await page.waitForFunction(() => document.querySelector('[data-testid=replay]').getAttribute('aria-label') === 'Pause audio');
@@ -183,18 +184,18 @@ async function main() {
     const goodLabel = await page.textContent('[data-testid=grade-good]');
     assert.match(goodLabel, /Good\s*10m/);
     await page.click('[data-testid=grade-good]');
-    await page.waitForFunction(() => /^1\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
+    await page.waitForFunction(() => /^1$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     ok('graded Good; session count 1/…');
     assert.equal((await page.evaluate(() => window.__clf.debug())).reviews, 1);
     await page.click('[data-testid=undo]');
-    await page.waitForFunction(() => /^0\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
+    await page.waitForFunction(() => /^0$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     await page.waitForSelector('[data-testid=answer-hanzi]');
     assert.equal((await page.textContent('[data-testid=answer-hanzi]')).trim(), hanzi, 'undo shows the same card, revealed');
     assert.equal((await page.evaluate(() => window.__clf.debug())).reviews, 0, 'review-log row removed');
     assert.equal(await page.getAttribute('[data-testid=undo]', 'disabled'), '', 'nothing more to undo');
     ok('undo went back to the previous card and reverted the grade');
     await page.click('[data-testid=grade-good]');
-    await page.waitForFunction(() => /^1\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
+    await page.waitForFunction(() => /^1$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
 
     step('4b. Activity & local data screen');
     await page.goto(url + '#/settings');
@@ -239,11 +240,11 @@ async function main() {
     await page.click('[data-testid=reveal]');
     await page.waitForSelector('[data-testid=answer] [data-testid=meaning]');
     await page.click('[data-testid=grade-easy]');
-    await page.waitForFunction(() => /^1\//.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
+    await page.waitForFunction(() => /^1$/.test(document.querySelector('[data-testid=session-count]')?.textContent || ''));
     const afterEar = (await page.evaluate(() => window.__clf.debug())).stats;
     assert.equal(afterEar.listen.passed, 1);
     ok('passing the due word counts 1 by ear');
-    await page.click('[data-testid=study-more]'); // new words, now that nothing is due
+    // The session goes on by itself with new words, now that nothing is due.
     await page.waitForSelector('[data-testid=reveal]');
     // Stopping partway: ← and the back gesture both show the summary first.
     await page.waitForTimeout(1100);
@@ -488,7 +489,7 @@ async function main() {
     await p3.click('[data-testid=start-listen]');
     await p3.waitForSelector('[data-testid=reveal]');
     const fresh = hsk ? 8 : 0;
-    assert.equal(await p3.textContent('[data-testid=session-count]'), `0/${3 + fresh}`, '3 words to hear (上市公司 has no recording), then the daily limit of 8 unknown words');
+    assert.equal(await p3.evaluate(() => window.__clf.app.session.total), 3 + fresh, '3 words to hear (上市公司 has no recording), then the daily limit of 8 unknown words');
     const answer = async (g) => {
       const n = await p3.textContent('[data-testid=session-count]');
       await p3.click('[data-testid=reveal]');

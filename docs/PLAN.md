@@ -425,8 +425,8 @@ Inputs: vocab set, words/sentences data, cards state, settings
    first (score = sum over tokens of days since that word's last review; unknown-history
    words score highest), and new word cards in HSK order then insertion order.
 4. `mixed` interleaves the two kinds roughly 1:1 while keeping due-before-new.
-5. Cap a session at `settings.sessionSize` (default 20) cards; the summary screen's *Study more*
-   builds another.
+5. The queue is built `settings.sessionSize` (20) cards at a time and refilled during the session
+   until nothing is left within today's limits. Words known by sight have no daily limit.
 
 ### 5.7 Vocab screen
 - Searchable list (by hanzi/pinyin/definition), each row: hanzi, pinyin, audio icon (grey if no

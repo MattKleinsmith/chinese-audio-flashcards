@@ -116,10 +116,8 @@ export function render(root, app) {
       toggle(app, 'showTraditional', 'Show traditional characters'),
       toggle(app, 'showTranslation', 'Show machine translation of sentences', 'Also switchable on each card; word meanings are from CC-CEDICT'),
       select(app, 'threshold', 'Words not yet passed by ear, per sentence', [[0, '0 (only passed words)'], [1, '1'], [2, '2']]),
-      number(app, 'newListening', 'New words per day', 0, 500, 'Shown once all due words are reviewed. Words you know by sight come first, then HSK 1, 2, 3 and so on'),
-      number(app, 'newWords', 'Of those, not known by sight', 0, 500, 'The most words per day that you have never studied'),
+      number(app, 'newWords', 'New words per day', 0, 500, 'Only words you don’t know yet, HSK 1 first. Words you already know by sight come before them, with no limit'),
       number(app, 'newSentences', 'New sentences per day', 0, 500),
-      number(app, 'sessionSize', 'Cards per session', 1, 500),
       select(app, 'dayStart', 'Day starts at', hours),
       themeSelect()),
 
