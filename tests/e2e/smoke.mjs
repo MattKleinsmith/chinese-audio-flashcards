@@ -149,6 +149,7 @@ async function main() {
     assert.match(await page.getAttribute('[data-testid=replay]', 'aria-label'), /^(Play|Pause|Resume) audio$/);
     // A word has one control besides play: a slow replay (natural speed again afterwards).
     assert.deepEqual(await page.$$eval('[data-testid=transport] button', (b) => b.map((x) => x.dataset.testid)), ['speed-slow']);
+    assert.equal(await page.locator('[data-testid=hint]').count(), 0, 'no hint for a single word');
     const rate = () => page.evaluate(() => document.querySelector('audio').playbackRate);
     const plays = await page.evaluate(() => { const a = document.querySelector('audio'); window.__plays = 0; const play = a.play; a.play = function () { window.__plays++; return play.call(this); }; return window.__plays; });
     await page.click('[data-testid=speed-slow]');

@@ -2,7 +2,7 @@
 // Hearing a word (kind 'listen') or a sentence:
 // Front: big Play/Pause button, one control row (restart, back 2 s, 0.25× toggle; for a
 // single word just "replay at 0.25×"),
-// a 0.25× slow-down toggle, a Hint button and Show answer.
+// a 0.25× slow-down toggle, a Hint button (sentences only) and Show answer.
 // Back: word card (hanzi, tone-coloured pinyin, definitions, HSK badge) or sentence card
 // (tappable tokens with per-character pinyin in a two-row CSS grid, definition popover,
 // + Add to vocab), the same transport controls (smaller), and the Again / Hard / Good / Easy
@@ -293,7 +293,7 @@ export function render(root, app, [mode]) {
     cardArea.append(replayBtn, transport);
 
     if (!revealed) {
-      cardArea.append(hintArea());
+      if (!isWords) cardArea.append(hintArea());
       if (item.add) cardArea.append(h('span', { class: 'badge', 'data-testid': 'new-word' }, 'New word'));
       renderShowAnswer();
       return;
@@ -319,15 +319,11 @@ export function render(root, app, [mode]) {
       }, h('span', { class: 'grade-label' }, g.label), h('span', { class: 'grade-ivl' }, labels[g.id])))));
   }
 
-  // ---- Hints (front only) ----------------------------------------------------------------------
+  // ---- Hints (front of a sentence only) ----------------------------------------------------------------------
   // Each Hint tap reveals the pinyin of the next syllable, as spoken (sound only). Tapping a
   // revealed syllable also shows its character. Nothing reveals the sentence length or word
   // boundaries: revealed syllables are followed by "…" while more remain.
-  function hintSyllables() {
-    if (item.kind === 'sentence') return content.chars.map((c, i) => ({ c, ...spoken[i] }));
-    const chars = [...content.s];
-    return chars.length === spoken.length ? chars.map((c, i) => ({ c, ...spoken[i] })) : [{ c: content.s, p: content.p || '' }];
-  }
+  function hintSyllables() { return content.chars.map((c, i) => ({ c, ...spoken[i] })); }
 
   function hintArea() {
     const syls = hintSyllables();
@@ -350,7 +346,7 @@ export function render(root, app, [mode]) {
   }
 
   function showHint() {
-    if (revealed || !item) return;
+    if (revealed || !item || isWords) return;
     if (hintCount < hintSyllables().length) { hintCount++; renderCard(); }
   }
 

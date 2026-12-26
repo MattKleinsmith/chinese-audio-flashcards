@@ -25,7 +25,7 @@ you can do a few reps while waiting in line.
    pitch preserved. Tap *Show answer* to see the card, then grade yourself. When you stop (← or swipe back), a summary shows
    the cards done, accuracy and time spent. Keyboard: space
    play/pause, ← back 2 s, r restart, s 0.25×, 1–4 grade,
-   z or Backspace undo, h hint. **Hint** (front of the card) reveals the pinyin of one more syllable per tap, as spoken; tap a
+   z or Backspace undo, h hint. **Hint** (front of a sentence) reveals the pinyin of one more syllable per tap, as spoken; tap a
    revealed syllable to see its character. Hints used are recorded in the activity log. The ↶ button brings back the previous card, revealed, with its grade
    reverted, handy for showing someone the card you just did.
 3. Tap any word in a revealed sentence to see its definition, or add it to your vocab.
